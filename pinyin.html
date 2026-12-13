@@ -454,7 +454,7 @@ function createPinyin(root             , A                        , FONT        
     card.addEventListener("click", () => { sfx("tap"); say(it.say); });
     card.dataset.card = "1";
     stage.appendChild(card); col.appendChild(stage);
-    const fit = ()       => { const sh = stage.clientHeight - 8, sw = stage.clientWidth; if (sh < 50 || sw < 50) return; const fs = Math.max(10, Math.min(sh / 15, sw / 11, 16 * u * 1.6)); card.style.fontSize = fs.toFixed(1) + "px"; card.style.maxHeight = "none"; card.style.maxWidth = "none"; card.style.width = Math.min(sw, fs * 13) + "px"; card.style.height = Math.min(sh, fs * 15) + "px"; };
+    const fit = ()       => { const sh = stage.clientHeight - 8, sw = stage.clientWidth; if (sh < 50 || sw < 50) return; const dv = TONES[it.t] ? 18 : 15; const fs = Math.max(10, Math.min(sh / dv, sw / 11, 16 * u * 1.6)); card.style.fontSize = fs.toFixed(1) + "px"; card.style.maxHeight = "none"; card.style.maxWidth = "none"; card.style.width = Math.min(sw, fs * 13) + "px"; card.style.height = Math.min(sh, fs * dv) + "px"; };
     fit(); later(fit, 30);
     const dots = el("div", "", "display:flex;justify-content:center;gap:.4em;margin:.3em 0;flex:none");
     its.forEach((_x      , k        ) => dots.appendChild(el("div", "", "width:.9em;height:.9em;border-radius:50%;background:" + (k === li ? "#e5262b" : "#fff"))));
