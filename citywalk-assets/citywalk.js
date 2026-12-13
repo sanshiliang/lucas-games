@@ -4,7 +4,7 @@ var D=window.CW, IMG={}; D.IMG.forEach(function(k){IMG[k]=1});
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 var isWide=function(){return window.innerWidth>=768};
-var V='?v=2';
+var V='?v=4';
 var SZ={};D.SZ.forEach(function(a){SZ[a.id]=a});
 var REG={};D.OTHER.forEach(function(r){REG[r.id]=r});
 function areaOf(id){return SZ[id]?{kind:'sz',a:SZ[id]}:(REG[id]?{kind:'reg',a:REG[id]}:null)}
@@ -34,6 +34,23 @@ Stage.prototype.show=function(pxPct){var vw=window.innerWidth;this.x=vw/2-this.w
 
 var ws=new Stage($('wstage'),{fx:50}), ss=new Stage($('sstage'),{fx:40});
 function relayout(){ws.layout();ss.layout();fitTags($('wtags'),ws);fitTags($('stags'),ss,true);}
+function declutter(){var box=$('stags'),tags=[].slice.call(box.querySelectorAll('.tag'));if(!tags.length)return;
+  tags.forEach(function(t){t.style.marginTop='';t.style.marginLeft='';t.style.visibility=''});
+  var obs=[].slice.call(document.querySelectorAll('.spola .pola')).map(function(e){return e.getBoundingClientRect()});
+  var mini=document.getElementById('minimap');if(mini&&mini.offsetParent)obs.push(mini.getBoundingClientRect());
+  var W=window.innerWidth,H=window.innerHeight,placed=[];
+  function hit(a,b,m){return !(a.right+m<b.left||b.right+m<a.left||a.bottom+m<b.top||b.bottom+m<a.top)}
+  var dys=[0,-44,44,-88,88,-132,132,-176,176,-220,220],dxs=[0,-40,40,-80,80,-120,120,-160,160];
+  tags.forEach(function(t){var best=null;
+    outer: for(var j=0;j<dxs.length;j++)for(var k=0;k<dys.length;k++){
+      t.style.marginTop=dys[k]+'px';t.style.marginLeft=dxs[j]+'px';var r=t.getBoundingClientRect();
+      if(r.top<70||r.bottom>H-96||r.left<4||r.right>W-4)continue;
+      if(placed.some(function(p){return hit(r,p,6)}))continue;
+      if(obs.some(function(p){return hit(r,p,4)}))continue;
+      best=[dys[k],dxs[j]];break outer}
+    if(best){t.style.marginTop=best[0]+'px';t.style.marginLeft=best[1]+'px';placed.push(t.getBoundingClientRect())}
+    else{t.style.marginTop='';t.style.marginLeft='';t.style.visibility='hidden'}});
+}
 window.addEventListener('resize',relayout);
 window.addEventListener('orientationchange',function(){setTimeout(relayout,300)});
 
@@ -46,7 +63,7 @@ function buildWorld(){
   var h='';
   if(view==='sz'){ Object.keys(WPOS).forEach(function(id){var a=SZ[id];h+=tagHtml(id,a.name,false,TAG1[id]).replace('class="tag','data-x="'+WPOS[id][0]+'" style="left:'+WPOS[id][0]+'%;top:'+WPOS[id][1]+'%" class="tag')}); }
   else { Object.keys(NPOS).forEach(function(id){var nm=id==='sz'?'深圳':REG[id].name.replace(/（.*?）|\(.*?\)/g,'');h+=tagHtml(id,nm,true,id==='sz'?'返回':null).replace('class="tag','data-x="'+NPOS[id][0]+'" style="left:'+NPOS[id][0]+'%;top:'+NPOS[id][1]+'%" class="tag')}); }
-  $('wtags').innerHTML=h;
+  $('wtags').innerHTML=h; worldPins();
   [].forEach.call($('wtags').querySelectorAll('.tag'),function(t){t.addEventListener('click',function(e){if(ws.moved)return;var id=t.getAttribute('data-id');if(id==='sz'){setView('sz');return}goScene(id,t)})});
   var far=$('far'); far.innerHTML='<span class="lbl">更远的旅行</span>'+FAR.map(function(id){return tagHtml(id,REG[id].name,true)}).join('');
   [].forEach.call(far.querySelectorAll('.tag'),function(t){t.onclick=function(){goScene(t.getAttribute('data-id'),null)}});
@@ -83,7 +100,8 @@ function goScene(id,tagEl){
       $('stitle').textContent=o.a.name.replace(/（.*?）/g,'');
       $('ssub').textContent=SUB[id]||'';
       buildSceneTags(id);
-      ss.fx=FOCUS[id]||40; ss.layout(); fitTags($('stags'),ss,true);
+      buildPolaroids(id);
+      ss.fx=FOCUS[id]||40; ss.layout(); fitTags($('stags'),ss,window.innerWidth<1000); setTimeout(declutter,60);
       minimap(id);
       $('scene').classList.add('on'); $('world').classList.remove('on');
       setTimeout(function(){ ws.el.classList.remove('zoom'); ws.apply(); if(tagEl)tagEl.classList.remove('hot'); },800);
@@ -97,8 +115,12 @@ function buildSceneTags(id){
   var order=[]; var r=(a.routes||[])[0];
   if(r)r.stops.forEach(function(s){if(s.spot&&order.indexOf(s.spot)<0&&spots.some(function(x){return x.id===s.spot}))order.push(s.spot)});
   spots.forEach(function(s){if(order.indexOf(s.id)<0)order.push(s.id)});
-  order=order.slice(0,isWide()?6:5);
-  var h=order.map(function(sid,i){var s=spots.filter(function(x){return x.id===sid})[0];var nm=s.name.split(/[（(·]/)[0].trim();return tagHtml(sid,nm,true).replace('class="tag','data-x="'+SLOTS[i][0]+'" style="left:'+SLOTS[i][0]+'%;top:'+SLOTS[i][1]+'%" class="tag')}).join('');
+  var base=order.filter(function(sid){var s=spots.filter(function(x){return x.id===sid})[0];return s&&!s.more});
+  var extra=spots.filter(function(s){return s.more}).map(function(s){return s.id});
+  var lim=window.innerWidth>=1000?10:(isWide()?8:7);
+  order=base.slice(0,isWide()?6:4).concat(extra).slice(0,lim);
+  var SL=window.innerWidth>=1000?[[70,22],[84,30],[62,36],[76,44],[90,48],[66,54],[82,60],[72,68],[88,74],[78,84]]:(isWide()?SLOTS.concat([[58,26],[90,50],[72,40],[84,86]]):[[62,28],[86,37],[58,47],[82,56],[64,66],[86,75],[62,84]]);
+  var h=order.map(function(sid,i){var s=spots.filter(function(x){return x.id===sid})[0];var nm=s.name.split(/[（(·]/)[0].trim();if(nm.length>9)nm=nm.slice(0,8)+'…';return tagHtml(sid,nm,true).replace('class="tag','data-x="'+SL[i][0]+'" style="left:'+SL[i][0]+'%;top:'+SL[i][1]+'%" class="tag')}).join('');
   $('stags').innerHTML=h;
   [].forEach.call($('stags').querySelectorAll('.tag'),function(t){t.addEventListener('click',function(){if(ss.moved)return;openGuide(t.getAttribute('data-id'))})});
 }
@@ -118,7 +140,19 @@ $('guideBtn').onclick=function(){openGuide()};
 var BRING=[[/水/,'💧'],[/防晒|帽/,'👒'],[/风筝/,'🪁'],[/野餐垫/,'🧺'],[/驱蚊|蚊/,'🦟'],[/铲|沙具|挖沙/,'⛱️'],[/泳衣/,'🩱'],[/换洗|衣服/,'👕'],[/零食|面包|食物/,'🍙'],[/鞋/,'👟'],[/毛巾|湿巾/,'🧻'],[/滑板车/,'🛴'],[/望远镜/,'🔭'],[/头盔/,'⛑️'],[/手套/,'🧤'],[/桶/,'🪣'],[/炉/,'🔥'],[/垃圾袋/,'♻️'],[/雨/,'☂️']];
 function bIcon(t){for(var i=0;i<BRING.length;i++)if(BRING[i][0].test(t))return BRING[i][1];return '🎒'}
 function emo(s){var n=s.name;if(/沙滩|海|湾|赶海/.test(n))return '🏖️';if(/营地|露营/.test(n))return '⛺';if(/温泉/.test(n))return '♨️';if(/馆|天文台/.test(n))return '🏛️';if(/古城|所城|世居|新居|古墟|老街|村/.test(n))return '🏯';if(/山/.test(n))return '⛰️';if(/湖|河|水库|湿地|溪/.test(n))return '🛶';return '🌳'}
-function photo(id,s,lazy){if(!IMG[id])return '<div class="ph"><span class="e">'+emo(s)+'</span><span class="t">'+esc(s.name.split(/[（(]/)[0])+'</span></div>';return '<img src="citywalk-assets/img/'+id+'.webp?v=1" alt="'+esc(s.name)+'"'+(lazy?' loading="lazy"':'')+' decoding="async" onerror="this.parentNode.innerHTML=\'<div class=ph><span class=e>📷</span></div>\'">'}
+var CATI={park:'🌳',playground:'🛝',country_park:'⛰️',greenway:'🚴',beach:'🏖️',museum:'🏛️',science:'🔬',library:'📚',bookstore:'📖',farm:'🍓',creek:'🏞️',wetland:'🦩',heritage:'🏯',theme_park:'🎠',water_park:'💦',zoo:'🐾',indoor_play:'🧸',square:'⛲',campsite:'⛺'};
+function photo(id,s,lazy){if(!IMG[id]&&s.more)return '<div class="ph cat"><span class="e">'+(CATI[s.cat]||'📍')+'</span><span class="t">'+esc(s.catL||'')+'</span></div>';if(!IMG[id])return '<div class="ph"><span class="e">'+emo(s)+'</span><span class="t">'+esc(s.name.split(/[（(]/)[0])+'</span></div>';return '<img src="citywalk-assets/img/'+id+'.webp?v=1" alt="'+esc(s.name)+'"'+(lazy?' loading="lazy"':'')+' decoding="async" onerror="this.parentNode.innerHTML=\'<div class=ph><span class=e>📷</span></div>\'">'}
+function vblock(s){
+  var v=s.v;
+  if(v&&v.ok){return '<div class="vinfo"><div class="row"><span class="k">开放时间</span><span>'+esc(v.h)+'</span></div><div class="row"><span class="k">门票</span><span>'+esc(v.t)+'</span></div>'+(v.b&&v.b!=='—'?'<div class="row"><span class="k">预约</span><span>'+esc(v.b)+'</span></div>':'')+'<div class="vsrc">✔ 核实于'+esc(v.d)+' · <a href="'+esc(v.src)+'" target="_blank" rel="noopener">来源</a>'+(v.off===false?'<span class="vwarn"> · 来源非官方，出发前查官方公众号</span>':'')+'</div></div>'}
+  return '<div class="vinfo unv"><div class="row"><span class="k">门票/预约</span><span>'+(s.fee?esc(s.fee)+'（未核实）':'开放时间、门票暂未核实')+'</span></div><div class="vsrc">未核实 · 出发前查官方公众号</div></div>';
+}
+function lsrc(k){return 'citywalk-assets/lucas/'+k+'.webp'+V}
+function polaroid(k,set,cls){var S=D.LUCAS.sets[set];return '<figure class="pola '+(cls||'')+'" data-k="'+k+'" data-cap="'+esc(S.title)+' · '+esc(S.date)+'"><img src="'+lsrc(k,true)+'" alt="Lucas 在'+esc(S.title)+'" loading="lazy"><figcaption><b>Lucas 来过</b> · '+esc(S.date)+'<small>'+esc(S.title)+'</small></figcaption></figure>'}
+function gallery(sets){var L=D.LUCAS,h='<div class="sec lgal"><h3>Lucas 的足迹</h3>';sets.forEach(function(st){var S=L.sets[st];h+='<div class="lgh">'+esc(S.title)+' <small>'+esc(S.date)+'</small></div><div class="lgrow">'+S.photos.map(function(k){return polaroid(k,st,'g')}).join('')+'</div>'});return h+'</div>'}
+function bindPola(root){[].forEach.call(root.querySelectorAll('.pola'),function(f){f.onclick=function(e){e.stopPropagation();$('lbimg').src=lsrc(f.getAttribute('data-k'));$('lbcap').textContent=f.getAttribute('data-cap');$('lightbox').classList.add('on')}})}
+function buildPolaroids(id){var box=$('spola');if(!box){box=document.createElement('div');box.id='spola';box.className='spola';$('scene').appendChild(box)}var L=D.LUCAS.scene[id];box.innerHTML=L?L.map(function(p,i){return polaroid(p[0],p[1],'s'+i)}).join(''):'';bindPola(box)}
+function worldPins(){var W=(D.LUCAS.world||{})[view]||{};var box=$('wtags');Object.keys(W).forEach(function(id){var t=box.querySelector('.tag[data-id="'+id+'"]');if(!t)return;var p=document.createElement('div');p.className='wpin';p.innerHTML='<img src="'+lsrc(W[id],true)+'" alt="Lucas 来过"><span>Lucas 来过</span>';p.onclick=function(e){e.stopPropagation();if(ws.moved)return;goScene(id,t)};t.appendChild(p)})}
 function renderGuide(id){
   var o=areaOf(id),a=o.a,sz=o.kind==='sz',spots=a.spots||[],routes=a.routes||[];
   var by={};spots.forEach(function(s){by[s.id]=s});
@@ -129,6 +163,7 @@ function renderGuide(id){
   var nn=spots.filter(function(s){return s.note&&s.note.length}).length, tc={};spots.forEach(function(s){(s.tags||[]).forEach(function(t){tc[t]=(tc[t]||0)+1})});
   h+='<div class="chips"><span class="chip">'+spots.length+' 个好玩的地方</span>'+(routes.length?'<span class="chip">'+routes.length+' 条一日路线</span>':'')+(nn?'<span class="chip">💗 '+nn+' 处小红书收藏</span>':'')+Object.keys(tc).map(function(t){return '<span class="chip t">'+t+' '+tc[t]+'</span>'}).join('')+'</div>';
   h+='<div class="sec"><div class="info" style="text-align:center;font-family:var(--serif);font-size:15.5px">'+esc(a.intro)+'</div></div>';
+  if(D.LUCAS.area[id])h+=gallery(D.LUCAS.area[id]);
   if(routes.length){
     var r=routes[Math.min(routeIdx,routes.length-1)];
     h+='<div class="sec"><h3>一日路线</h3>';
@@ -143,34 +178,52 @@ function renderGuide(id){
     h+='<div class="sec"><h3>怎么去</h3><div class="info">'+esc(r.go)+'</div></div>';
     var story=r.story||a.story; if(story)h+='<div class="sec"><h3>历史小故事 <small>讲给 Lucas 听</small></h3><div class="story">'+esc(story)+'</div></div>';
   }
-  h+='<div class="sec"><h3>每个地方怎么玩 <small>'+spots.length+' 处</small></h3>';
+  h+='<div class="sec"><h3>每个地方怎么玩 <small>'+spots.length+' 处</small></h3><button class="mapbtn allbtn2" id="allBtn2">📍 全部景点列表（可按类别筛选）</button>';
   spots.forEach(function(s){
     var tg=(s.tags||[]).map(function(t){return '<span>'+esc(t)+'</span>'}).join('');
-    h+='<div class="spot" id="sp-'+s.id+'"><div class="im">'+photo(s.id,s,true)+'<div class="tg">'+tg+'</div></div><div class="bx"><h4>'+esc(s.name)+'</h4>'+
+    h+='<div class="spot" id="sp-'+s.id+'"><div class="im">'+photo(s.id,s,true)+'<div class="tg">'+tg+'</div></div><div class="bx"><h4>'+esc(s.name)+(s.more?' <span class="nb">新</span>':'')+'</h4>'+(s.more?'<div class="sbadges">'+(s.catL?'<span>'+(CATI[s.cat]||'')+' '+esc(s.catL)+'</span>':'')+(s.indoor?'<span>🏠 室内</span>':'')+(s.age?'<span>👶 '+esc(s.age)+'</span>':'')+(s.approx?'<span class="ap">≈ 位置为约</span>':'')+'</div>':'')+
       '<div class="row"><span class="k">怎么玩</span><span>'+esc(s.play)+'</span></div>'+
-      '<div class="row"><span class="k">门票/预约</span><span>'+(s.fee?esc(s.fee):'帖子和官方资料里没写，出发前查官方公众号')+'</span></div>'+
+      vblock(s)+
       (s.mission?'<div class="mribbon"><b>战队任务</b>　'+esc(s.mission)+'</div>':'')+
+      (D.LUCAS.spot[s.id]&&!D.LUCAS.area[id]?'<div class="lgrow spotgal">'+D.LUCAS.sets[D.LUCAS.spot[s.id]].photos.map(function(k){return polaroid(k,D.LUCAS.spot[s.id],'g')}).join('')+'</div>':'')+
       (s.note&&s.note.length?'<div class="quote"><div class="qh">来自你的小红书收藏</div>'+s.note.map(function(n){return '<p>'+esc(n)+'</p>'}).join('')+'</div>':'')+'</div></div>';
   });
   h+='</div>';
   if(a.extra&&a.extra.length)h+='<div class="sec"><h3>小贴士</h3><div class="info"><ul style="margin:0;padding-left:18px">'+a.extra.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul></div></div>';
   if(sz){var mine=a.name;h+='<div class="sec"><h3>下雨天 <small>室内去处</small></h3><div class="rain">'+D.RAIN.slice().sort(function(x,y){return (y[1]===mine)-(x[1]===mine)}).map(function(x){return '<div class="'+(x[1]===mine?'mine':'')+'"><span style="font-size:20px">🏛️</span><span>'+esc(x[0])+'<small>'+esc(x[1])+' · '+esc(x[2])+'</small></span></div>'}).join('')+'</div></div>'}
   else h+='<div class="sec"><h3>下雨天</h3><div class="info">这里大多在户外。下雨就改期，或者留在深圳去博物馆、图书馆（回到深圳地图，任一区攻略里都有雨天清单）。</div></div>';
-  h+='<div class="gfoot">开放时间、门票和预约规则会变，出发前查官方公众号。“来自你的小红书收藏”只摘录帖子原文写到的内容。攻略里的实景照片来自 Wikimedia Commons；场景插画为 AI 生成的示意图。<br><button id="crBtn">📷 照片来源与授权</button></div>';
+  h+='<div class="gfoot">开放时间、门票和预约规则会变，出发前查官方公众号。“来自你的小红书收藏”只摘录帖子原文写到的内容。攻略里的实景照片来自 Wikimedia Commons；场景插画为 AI 生成的示意图；“Lucas 来过”的照片是 Lucas 的真实照片。<br><button id="crBtn">📷 照片来源与授权</button></div>';
   $('gscroll').innerHTML=h;$('gscroll').scrollTop=0;
   [].forEach.call($('gscroll').querySelectorAll('.tabs button'),function(b){b.onclick=function(){routeIdx=+b.getAttribute('data-r');var st=$('gscroll').scrollTop;renderGuide(id);$('gscroll').scrollTop=st}});
   [].forEach.call($('gscroll').querySelectorAll('.bi'),function(el){el.onclick=function(){el.classList.toggle('on');try{localStorage.setItem(el.getAttribute('data-k'),el.classList.contains('on')?'1':'0')}catch(e){}}});
   [].forEach.call($('gscroll').querySelectorAll('.st[data-spot]'),function(el){var sid=el.getAttribute('data-spot');if(sid)el.onclick=function(){scrollSpot(sid)}});
   var mb=$('openMap');if(mb)mb.onclick=function(){openRouteMap(id)};
   $('crBtn').onclick=showCredits;
+  var ab=$('allBtn2');if(ab)ab.onclick=function(){openDrawer(id)};
+  bindPola($('gscroll'));
 }
-function scrollSpot(sid){var el=$('sp-'+sid);if(!el)return;$('gscroll').scrollTo({top:el.offsetTop-12,behavior:'smooth'});el.style.boxShadow='0 0 0 3px #9e1b2c';setTimeout(function(){el.style.boxShadow=''},1500)}
+function scrollSpot(sid){var el=$('sp-'+sid);if(!el)return;var g=$('gscroll');g.scrollTo({top:g.scrollTop+el.getBoundingClientRect().top-g.getBoundingClientRect().top-12,behavior:'smooth'});el.style.boxShadow='0 0 0 3px #9e1b2c';setTimeout(function(){el.style.boxShadow=''},1500)}
 function openGuide(sid){document.body.classList.add('gopen');$('guide').setAttribute('aria-hidden','false');if(sid)setTimeout(function(){scrollSpot(sid)},450)}
 function closeGuide(){document.body.classList.remove('gopen');$('guide').setAttribute('aria-hidden','true')}
 $('gclose').onclick=closeGuide;
 (function(){var y0=null,g=$('guide');g.addEventListener('touchstart',function(e){if($('gscroll').scrollTop>0)return;y0=e.touches[0].clientY},{passive:true});
  g.addEventListener('touchmove',function(e){if(y0==null||isWide())return;var dy=e.touches[0].clientY-y0;if(dy>0){g.style.transition='none';g.style.transform='translateY('+dy+'px)'}},{passive:true});
  g.addEventListener('touchend',function(e){if(y0==null)return;var dy=e.changedTouches[0].clientY-y0;g.style.transition='';g.style.transform='';y0=null;if(!isWide()&&dy>110)closeGuide()})})();
+
+/* ---------- all spots drawer ---------- */
+var dcat='all';
+function openDrawer(id){var o=areaOf(id||cur);if(!o)return;dcat='all';renderDrawer(id||cur);$('drawer').classList.add('on')}
+function renderDrawer(id){var o=areaOf(id),a=o.a,spots=a.spots||[];
+  $('dtitle').textContent=a.name.replace(/（.*?）/g,'')+' · 全部景点 '+spots.length+' 处';
+  var cats=[];spots.forEach(function(s){var c=s.catL||(s.more?'其他':'精选');if(cats.indexOf(c)<0)cats.push(c)});
+  $('dcats').innerHTML='<button data-c="all" class="'+(dcat==='all'?'on':'')+'">全部</button>'+cats.map(function(c){return '<button data-c="'+esc(c)+'" class="'+(dcat===c?'on':'')+'">'+esc(c)+'</button>'}).join('');
+  [].forEach.call($('dcats').querySelectorAll('button'),function(b){b.onclick=function(){dcat=b.getAttribute('data-c');renderDrawer(id)}});
+  var list=spots.filter(function(s){return dcat==='all'||(s.catL||(s.more?'其他':'精选'))===dcat});
+  $('dlist').innerHTML=list.map(function(s){var v=s.v||{};return '<div class="ditem" data-s="'+s.id+'"><div class="dth">'+photo(s.id,s,true)+'</div><div class="dtx"><b>'+esc(s.name)+(s.approx?' <small class="ap">≈ 约</small>':'')+'</b><small>'+esc(v.ok?(v.h+' · '+v.t):'出发前查官方公众号')+'</small>'+(s.more&&!s.official?'<small class="vwarn">来源非官方，出发前查官方公众号</small>':'')+'</div></div>'}).join('');
+  [].forEach.call($('dlist').querySelectorAll('.ditem'),function(el){el.onclick=function(){var sid=el.getAttribute('data-s');$('drawer').classList.remove('on');if(cur!==id){goScene(id,null);setTimeout(function(){openGuide(sid)},1200)}else openGuide(sid)}});
+}
+$('allBtn').onclick=function(){openDrawer(cur)};
+$('dx').onclick=function(){$('drawer').classList.remove('on')};
 
 /* ---------- route map (Leaflet) ---------- */
 var rmap=null,rl=null;
@@ -208,6 +261,56 @@ $('dice').onclick=function(){
     if(isWide()===false){ws.show(parseFloat(t.style.left))}
     n++;if(n<=steps)setTimeout(tick,90+n*15);else{btn.classList.remove('rolling');var id=t.getAttribute('data-id'),o=areaOf(id);$('flash').innerHTML='<span>去'+esc(o.a.name.replace(/（.*?）/g,''))+'！</span>';$('flash').classList.add('on');setTimeout(function(){$('flash').classList.remove('on');rolling=false;goScene(id,t)},950)}})();
 };
+
+$('lbx').onclick=function(){$('lightbox').classList.remove('on')};$('lightbox').onclick=function(e){if(e.target===$('lightbox'))$('lightbox').classList.remove('on')};
+
+/* ---------- weather (Open-Meteo + weatherRules) ---------- */
+(function(){
+  var box=$('wx');
+  var URL_='https://api.open-meteo.com/v1/forecast?latitude=22.54&longitude=114.06&current=temperature_2m,precipitation,weather_code,wind_speed_10m,wind_gusts_10m&daily=precipitation_probability_max,temperature_2m_max,temperature_2m_min,wind_speed_10m_max&timezone=Asia/Shanghai';
+  var RULE={};((D.WR&&D.WR.rules)||[]).forEach(function(r){RULE[r.id]=r});
+  var DEF=(D.WR&&D.WR.categoryDefaults)||{};
+  function guessCat(s){var n=s.name;if(/沙滩|海滩|海滨|泳/.test(n))return 'beach';if(/溪|潭/.test(n))return 'creek';if(/图书馆/.test(n))return 'library';if(/博物馆|美术馆|纪念馆|陈列|世居|新居/.test(n))return 'museum';if(/科技|天文台/.test(n))return 'science';if(/郊野|森林|山/.test(n))return 'country_park';if(/栈道|绿道|碧道|长廊/.test(n))return 'greenway';if(/湿地|红树林/.test(n))return 'wetland';if(/农场|田园/.test(n))return 'farm';if(/古城|古墟|老街|所城|村|小镇/.test(n))return 'heritage';if(/露营|营地/.test(n))return 'campsite';if(/儿童公园|乐园/.test(n))return 'playground';return 'park'}
+  function cands(){var out=[];D.SZ.forEach(function(a){(a.spots||[]).forEach(function(s){var cat=s.cat||guessCat(s);var tags=s.wt||DEF[cat]||[];var indoor=s.indoor!=null?s.indoor:/^(museum|science|library|bookstore|indoor_play)$/.test(cat);out.push({a:a.id,s:s.id,name:s.name.split(/[（(]/)[0],cat:cat,tags:tags,indoor:indoor,more:!!s.more})})});return out}
+  function pick(j){
+    var c=j.current||{},d=j.daily||{},code=c.weather_code,t=c.temperature_2m,w=c.wind_speed_10m,g=c.wind_gusts_10m||0,pp=(d.precipitation_probability_max||[])[0]||0,tmax=(d.temperature_2m_max||[])[0],tmin=(d.temperature_2m_min||[])[0],wmax=(d.wind_speed_10m_max||[])[0]||w;
+    var icon='☀️',line='',ids=[];
+    var storm=(code>=95)||(code>=65&&code<70)||code===82, rain=(code>=51&&code<70)||(code>=80&&code<=82);
+    if(storm){icon='⛈️';line='今天有大雨或雷雨，只去室内，水边和山上别去';ids=['heavy_rain']}
+    else if(rain){icon=code>=80?'🌧️':'🌦️';line=(code>=80?'今天有阵雨':'今天有雨')+'，适合去博物馆、图书馆';ids=['light_rain']}
+    if(w>=38||wmax>=38||g>=62){ if(!ids.length){icon='💨';line='今天风很大，别去海边和山顶';} ids.push('windy'); }
+    if(!rain&&!storm){
+      if((tmax!=null?tmax:t)>32){ if(!ids.length){icon='🥵';line='今天很热，去室内或有水、有树荫的地方';} ids.push('hot'); }
+      else if((tmin!=null?tmin:t)<15 && t<18){ if(!ids.length){icon='🧥';line='今天比较凉，适合爬山、走绿道、逛馆';} ids.push('cool'); }
+    }
+    if(!ids.length){
+      if(pp>=60){icon='🌦️';line='今天可能下雨（'+pp+'%），带上伞，博物馆也不错';ids=['cloudy','light_rain']}
+      else if(code<=1){icon='☀️';line='今天晴，适合去海边或爬山';ids=['sunny']}
+      else if(code>=45&&code<=48){icon='🌫️';line='今天有雾，适合室内慢慢逛';ids=['cloudy']}
+      else {icon=code==2?'⛅':'☁️';line='今天多云，出门走走刚刚好';ids=['cloudy']}
+    }
+    return {icon:icon,line:line,ids:ids,t:t};
+  }
+  function match(x,cond){ if(!cond)return false; if(cond.indoor&&x.indoor)return true; if(cond.categories&&cond.categories.indexOf(x.cat)>=0)return true; if(cond.tags&&cond.tags.some(function(tg){return x.tags.indexOf(tg)>=0}))return true; return false }
+  function recommend(ids){
+    var rules=ids.map(function(i){return RULE[i]}).filter(Boolean); var all=cands();
+    if(!rules.length)return [];
+    var strict=rules.some(function(r){return r.id==='light_rain'||r.id==='heavy_rain'});
+    var list=all.filter(function(x){ if(!strict&&x.indoor&&!rules.some(function(r){return r.id==='hot'||r.id==='windy'}))return false; if(!rules.every(function(r){return match(x,r.prefer)}))return false; if(rules.some(function(r){return match(x,r.avoid)}))return false; return true });
+    // spread across districts, prefer curated spots first
+    list.sort(function(a,b){return (a.more?1:0)-(b.more?1:0)});
+    var seen={},out=[]; list.forEach(function(x){ if(out.length<5&&!seen[x.a]){seen[x.a]=1;out.push(x)} });
+    list.forEach(function(x){ if(out.length<5&&out.indexOf(x)<0)out.push(x) });
+    return out;
+  }
+  function render(j){var p=pick(j);var rec=recommend(p.ids);
+    box.hidden=false;box.innerHTML='<div class="wxmain"><span class="wxi">'+p.icon+'</span><span class="wxt">'+Math.round(p.t)+'°</span><span class="wxl">'+esc(p.line)+'</span></div>'+(rec.length?'<div class="wxchips">'+rec.map(function(x){return '<button data-a="'+x.a+'" data-s="'+x.s+'">'+(CATI[x.cat]||'')+' '+esc(x.name)+'</button>'}).join('')+'</div>':'');
+    [].forEach.call(box.querySelectorAll('button'),function(b){b.onclick=function(){var a=b.getAttribute('data-a');if(view!=='sz')setView('sz');goScene(a,null);setTimeout(function(){openGuide(b.getAttribute('data-s'))},1100)}});}
+  window.__wx={pick:pick,recommend:recommend,render:render};
+  if(!window.fetch){box.hidden=true;return}
+  var ctl=window.AbortController?new AbortController():null;var to=setTimeout(function(){if(ctl)ctl.abort()},8000);
+  fetch(URL_,ctl?{signal:ctl.signal}:{}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){clearTimeout(to);if(j&&j.current)render(j)}).catch(function(){clearTimeout(to);box.hidden=true});
+})();
 
 /* ---------- init ---------- */
 buildWorld(); relayout(); setTimeout(relayout,60);

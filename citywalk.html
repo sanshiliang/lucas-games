@@ -6,16 +6,17 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2a1a12">
 <title>深圳亲子漫游记 · Lucas 的 Citywalk</title>
-<link rel="preload" as="image" href="citywalk-assets/scenes/world-sz.webp?v=2">
+<link rel="preload" as="image" href="citywalk-assets/scenes/world-sz.webp?v=4">
 <link rel="stylesheet" href="citywalk-assets/leaflet.css?v=1">
-<link rel="stylesheet" href="citywalk-assets/citywalk.css?v=2">
+<link rel="stylesheet" href="citywalk-assets/citywalk.css?v=4">
 </head>
 <body>
 <div id="world" class="layer on">
-  <div class="stage" id="wstage"><div class="kb"><img class="bg" id="wimg" src="citywalk-assets/scenes/world-sz.webp?v=2" alt="深圳鸟瞰"><div class="shimmer"></div><div class="tags" id="wtags"></div></div></div>
+  <div class="stage" id="wstage"><div class="kb"><img class="bg" id="wimg" src="citywalk-assets/scenes/world-sz.webp?v=4" alt="深圳鸟瞰"><div class="shimmer"></div><div class="tags" id="wtags"></div></div></div>
   <div class="cloud c1"></div><div class="cloud c2"></div><div class="vignette"></div>
   <div class="ribbon top"><span id="wtitle">深圳亲子漫游记</span></div>
   <div class="sub" id="wsub">点一个地方，带 Lucas 出发</div>
+  <div class="wx" id="wx" hidden></div>
   <div class="dock">
     <div class="switch" id="sw"><button data-v="sz" class="on">深圳</button><button data-v="near">周边</button></div>
     <button class="glassbtn primary" id="dice"><span class="die">🎲</span>随机启程</button>
@@ -33,15 +34,18 @@
   <div class="minimap" id="minimap"></div>
   <div class="sdock">
     <button class="glassbtn primary big" id="guideBtn">📜 打开攻略</button>
+    <button class="glassbtn" id="allBtn">📍 全部景点</button>
   </div>
 </div>
 <div id="fade"></div>
 <div id="guide" aria-hidden="true"><div class="grab"></div><button class="gclose" id="gclose" aria-label="关闭">✕</button><div class="gscroll" id="gscroll"></div></div>
 <div id="modal"><div class="mbox" id="mbox"><button class="mx" id="mx">✕</button><div id="mbody"></div></div></div>
 <div id="routemodal"><div class="rbox"><div class="rhead"><b id="rtitle">路线地图</b><button class="mx" id="rx">✕</button></div><div id="rmap"></div></div></div>
+<div id="drawer"><div class="dhead"><b id="dtitle">全部景点</b><button class="mx" id="dx">✕</button></div><div class="dcats" id="dcats"></div><div class="dlist" id="dlist"></div></div>
 <div id="flash"></div>
+<div id="lightbox"><button class="mx" id="lbx">✕</button><img id="lbimg" alt=""><div class="lbcap" id="lbcap"></div></div>
 <script src="citywalk-assets/leaflet.js?v=1"></script>
-<script src="citywalk-assets/data.js?v=2"></script>
-<script src="citywalk-assets/citywalk.js?v=2"></script>
+<script src="citywalk-assets/data.js?v=4"></script>
+<script src="citywalk-assets/citywalk.js?v=4"></script>
 </body>
 </html>
