@@ -2443,7 +2443,7 @@ function createPinyin(root             , A                        , BK        , 
   ];
   const KEY = "lucas-pinyin-v1";
   let mem           = { best: {}, total: 0, ms: 0, kn: {} };
-  try { const raw = window.localStorage ? window.localStorage.getItem(KEY) : null; if (raw) { const o = JSON.parse(raw); if (o && typeof o === "object") mem = { best: o.best || {}, total: +o.total || 0, ms: +o.ms || 0, kn: (o.kn && typeof o.kn === "object") ? o.kn : {} }; } } catch (er) { /* no storage */ }
+  try { const raw = window.localStorage ? window.localStorage.getItem(KEY) : null; if (raw) { const o = JSON.parse(raw); if (o && typeof o === "object") mem = { best: o.best || {}, total: +o.total || 0, ms: +o.ms || 0, kn: (o.kn && typeof o.kn === "object") ? o.kn : {}, pm: (o.pm && typeof o.pm === "object") ? o.pm : {} }; } } catch (er) { /* no storage */ }
   let preview = false; let realMem                  = null;
   const save = ()       => { if (preview) return; try { window.localStorage.setItem(KEY, JSON.stringify(mem)); } catch (er) { /* */ } };
 
@@ -2454,6 +2454,10 @@ function createPinyin(root             , A                        , BK        , 
   for (const bk0 of Object.keys(TONES)) TONES[bk0].forEach((x        ) => { TMK[x] = bk0; });
   const plainPy = (s        )         => { let out = ""; for (const ch of s) out += TMK[ch] || ch; return out; };
   const hid = (l       )          => !!l.hidden;
+  // 家长标记已过关（mem.pm）：算过关、用于解锁，但不给星星；和 Lucas 自己玩出来的 mem.best 分开存
+  const pmk = (id        )          => !!(mem.pm && mem.pm[id]);
+  const passedId = (id        )          => (mem.best[id] || 0) > 0 || pmk(id);
+  const parentOnly = (id        )          => !((mem.best[id] || 0) > 0) && pmk(id);
   function taughtAt(i        )                          {
     const s                          = {};
     for (let j = 0; j < i && j < LV.length; j++) { const l = LV[j]; if (l.kind === "tone") s["#tone"] = true; else if (l.kind === "sound") for (const it of l.items) s[it.t] = true; }
@@ -2516,7 +2520,7 @@ function createPinyin(root             , A                        , BK        , 
   let ORDER           = "k1 k2 s1a s1b s1c b1 v1 v2 tn i1 i2 p1 s2a s2b b2 s3a s3b b3 i3 i4 s4a s4b b4 i5 i6 i7 p2 s5a s5b b5 f1 f2 p3 s6a s6b b6 f3 f4 p4 s7a s7b b7 s8a s8b b8 s9a s9b b9 s10a s10b b10 ck1 ck2 ck3 ck4 ck5 ck6 ck7 s11a s11b s11c s11d b11 ck8 s12a s12b b12 ck9 s13a s13b b13 zt1 s14a s14b b14 zt2 zt3 ck10 s15a s15b b15 s16a s16b b16 ck11 s17a s17b b17 zt4 zt5 ck12 s18a s18b b18 p5 p6 s19a s19b b19 p7 ck13 s20a s20b b20 s21a s21b s21c s21d b21 t1 p8 ck14 s22a s22b b22 ur ck15 s23a s23b b23 t2 ck16 s24a s24b b24 t3 p9 ck17 s25a s25b b25 t4 p10 ck18 s26a s26b b26 s27a s27b b27 ck19 s28a s28b b28 s29a s29b b29 s30a s30b b30 p11 ck20 s31a s31b s31c s31d b31 s32a s32b b32 s33a s33b b33 p12 ck21 s34a s34b b34 s35a s35b b35 s36a s36b b36 p13 ck22 s37a s37b b37 s38a s38b b38 s39a s39b b39 s40a s40b b40 p14 ck23 s41a s41b s41c s41d b41 s42a s42b b42 s43a s43b b43 p15 s44a s44b b44 s45a s45b b45 ck24 s46a s46b b46 s47a s47b b47 p16 s48a s48b b48 s49a s49b b49 s50a s50b b50 p17 ck25 s51a s51b s51c s51d b51 s52a s52b b52 s53a s53b b53 p18 s54a s54b b54 s55a s55b s55c b55 ck26 s56a s56b b56 s57a s57b d57 b57 p19 s58a s58b b58 s59a s59b s59c b59 s60a s60b s60c b60 p20 ck27".split(" ");
   for (const vm of VOLS) for (const id of vm.ids) if (ORDER.indexOf(id) < 0) ORDER.push(id);
   const nextVol = ()                 => { for (const vm of VOLS) if (vst[vm.v] !== "ok") return vm; return null; };
-  const volReady = (vm         )          => { if (preview) return true; let j = LV.length - 1; while (j > 0 && (LV[j].kind === "book" || hid(LV[j]))) j--; const last = LV[j]; if (last && (mem.best[last.id] || 0) > 0) return true; for (const id of vm.ids) if (mem.best[id]) return true; return false; };
+  const volReady = (vm         )          => { if (preview) return true; let j = LV.length - 1; while (j > 0 && (LV[j].kind === "book" || hid(LV[j]))) j--; const last = LV[j]; if (last && passedId(last.id)) return true; for (const id of vm.ids) if (passedId(id)) return true; return false; };
   // 声母/韵母/整体认读的卡片一律播放该拼音本身的呼读音音频（键 = 拼音），不播放代读汉字（如「得」会被读成 dé）
   const fixSoundSay = (l       )       => { if (l.kind === "sound") for (const it of l.items) it.say = it.t; };
   for (const l of LV) fixSoundSay(l);
@@ -2588,12 +2592,16 @@ function createPinyin(root             , A                        , BK        , 
     const kn = mem.kn || {}; let t = "";
     for (let k = 0; k < TVCH.length; k += 3) { let n = 0; for (let j = 0; j < 3; j++) n = n * 4 + Math.max(0, Math.min(3, kn[TVCH[k + j]] || 0)); t += B64.charAt(n); }
     t = t.replace(/A+$/, "");
-    return "L1" + (mem.total || 0).toString(36) + "." + (mem.ms || 0).toString(36) + "." + s + (t ? "." + t : "");
+    // 第 5 段：家长标记（每个 ORDER 位置 1 bit，6 个一组），没有标记时省略，旧码格式不变
+    const pm = mem.pm || {}; let u = "";
+    for (let k = 0; k < ORDER.length; k += 6) { let n = 0; for (let j = 0; j < 6; j++) n = n * 2 + (pm[ORDER[k + j]] ? 1 : 0); u += B64.charAt(n); }
+    u = u.replace(/A+$/, "");
+    return "L1" + (mem.total || 0).toString(36) + "." + (mem.ms || 0).toString(36) + "." + s + (t || u ? "." + t : "") + (u ? "." + u : "");
   }
   function unpackCode(code        )                  {
     try {
       const c = code.trim().replace(/^.*#import=/, "").replace(/\s+/g, "");
-      const m = /^L1([0-9a-z]+)\.([0-9a-z]+)\.([A-Za-z0-9_-]*)(?:\.([A-Za-z0-9_-]*))?$/.exec(c);
+      const m = /^L1([0-9a-z]+)\.([0-9a-z]+)\.([A-Za-z0-9_-]*)(?:\.([A-Za-z0-9_-]*))?(?:\.([A-Za-z0-9_-]*))?$/.exec(c);
       if (!m) return null;
       const kn                         = {};
       const kt = m[4] || "";
@@ -2603,7 +2611,10 @@ function createPinyin(root             , A                        , BK        , 
         let n = B64.indexOf(m[3].charAt(k)); if (n < 0) return null;
         for (let j = 2; j >= 0; j--) { const v = n % 4; n = Math.floor(n / 4); const id = ORDER[k * 3 + j]; if (id && v) best[id] = v; }
       }
-      return { best: best, total: parseInt(m[1], 36) || 0, ms: parseInt(m[2], 36) || 0, kn: kn };
+      const pm                         = {};
+      const ut = m[5] || "";
+      for (let k = 0; k < ut.length; k++) { const n = B64.indexOf(ut.charAt(k)); if (n < 0) return null; for (let j = 0; j < 6; j++) { const id = ORDER[k * 6 + j]; if (id && ((n >> (5 - j)) & 1)) pm[id] = 1; } }
+      return { best: best, total: parseInt(m[1], 36) || 0, ms: parseInt(m[2], 36) || 0, kn: kn, pm: pm };
     } catch (er) { return null; }
   }
   function mergeIn(o          )       {
@@ -2611,7 +2622,8 @@ function createPinyin(root             , A                        , BK        , 
     mem.total = Math.max(mem.total, o.total); mem.ms = Math.max(mem.ms, o.ms);
     const RK = [0, 3, 2, 1]; if (!mem.kn) mem.kn = {};
     for (const c of Object.keys(o.kn || {})) { const a = mem.kn[c] || 0; const b = (o.kn || {})[c] || 0; if (RK[b] > RK[a]) mem.kn[c] = b; }
-    save(); refreshLessons();
+    if (!mem.pm) mem.pm = {}; for (const id of Object.keys(o.pm || {})) mem.pm[id] = 1;
+    save(); refreshLessons(); setTimeout(() => maybeLoad(), 50);
   }
   let pendingImport                  = null; let moveMsg = "";
   const moveUrl = ()         => { let b = "https://sanshiliang.github.io/lucas-games/pinyin.html"; try { if (location.protocol === "https:") b = location.origin + location.pathname; } catch (er) { /* */ } return b + "#import=" + packCode(); };
@@ -2801,11 +2813,11 @@ function createPinyin(root             , A                        , BK        , 
   const clearT = ()       => { for (const t of timers) clearTimeout(t); timers = []; };
   const unlocked = (i        )          => {
     if (i <= 0 || preview) return true;
-    if ((mem.best[LV[i].id] || 0) > 0) return true;
+    if (passedId(LV[i].id)) return true;
     let j = i - 1;
     while (j > 0 && (hid(LV[j]) || (LV[i].kind !== "book" && LV[j].kind === "book"))) j--;
     if (j <= 0 && hid(LV[0])) return true;
-    return (mem.best[LV[j].id] || 0) > 0;
+    return passedId(LV[j].id);
   };
   const go = (s        )       => { clearT(); busy = false; screen = s; render(); };
   const TMKU                         = { "u": "ü", "ū": "ǖ", "ú": "ǘ", "ǔ": "ǚ", "ù": "ǜ" };
@@ -2835,6 +2847,7 @@ function createPinyin(root             , A                        , BK        , 
       else if (screen === "pbatch") rPBatch(col);
       else if (screen === "kned") rKned(col);
       else if (screen === "import") rImport(col);
+      else if (screen === "punlock") rPUnlock(col);
       else if (screen === "level") { if (phase === "learn") rLearn(col); else if (phase === "quiz") rQuiz(col); else rResult(col); }
       if (preview) { col.style.paddingTop = "1.9em"; const pb = el("div", "", "position:fixed;top:calc(env(safe-area-inset-top,0px) + .2em);left:50%;transform:translateX(-50%);z-index:60;background:#e8590c;color:#fff;font-weight:900;padding:.15em .9em;border-radius:1em;font-size:.95em;pointer-events:none;box-shadow:0 .1em .3em rgba(0,0,0,.3);white-space:nowrap", ["👁 预览中（不记进度）"]); pb.dataset.preview = "1"; box.appendChild(pb); }
     } catch (er) { showErr(er); }
@@ -2905,6 +2918,7 @@ function createPinyin(root             , A                        , BK        , 
         el("div", "", "font-size:.95em;font-weight:800;margin-top:.15em;line-height:1.2", [lv.name]),
         el("div", "", "font-size:1.1em;color:#f59f00;letter-spacing:.05em", [lv.kind === "book" ? (b ? "🏅" : "绘本") : lv.kind === "check" ? (b ? "🏁 通过" : "闯关") : starTxt(b)]),
       ], () => { if (!ok) { sfx("no"); say("先完成前面的关卡哦！"); return; } sfx("tap"); startLevel(i); });
+      if (parentOnly(lv.id)) { const lab = t.lastElementChild; if (lab) { lab.textContent = "🔓 家长解锁"; lab.style.color = "#845ef7"; lab.style.fontSize = ".9em"; lab.style.fontWeight = "800"; } }
       if (lv.kind === "book") t.style.background = ok ? "#fff0f6" : "#fff";
       if (i === firstOpen) t.style.animation = "lpyBob 1.4s infinite";
       if (lv.kind === "check") t.style.background = ok ? "#fff9db" : "#fff";
@@ -2938,8 +2952,8 @@ function createPinyin(root             , A                        , BK        , 
     const out                                              = []; const seen                          = {};
     for (const it of K1.concat(K2)) { out.push({ c: it.t, py: it.py, known: true }); seen[it.t] = true; }
     const kn0 = mem.kn || {}; for (const c of Object.keys(kn0)) if (kn0[c] === 1 && !seen[c]) { seen[c] = true; out.push({ c: c, py: "", known: true }); }
-    for (const lv of LV) if ((lv.fam === "new" || lv.kind === "build") && mem.best[lv.id]) for (const it of lv.items) if (!seen[it.t]) { seen[it.t] = true; out.push({ c: it.t, py: it.py, known: false }); }
-    for (const b of BK) if (mem.best[b.id]) for (const p of b.pages) for (let k = 0; k < p.t.length; k++) { const c = p.t.charAt(k); if (b.newc.indexOf(c) >= 0 && !seen[c]) { seen[c] = true; out.push({ c: c, py: p.py[k] || "", known: false }); } }
+    for (const lv of LV) if ((lv.fam === "new" || lv.kind === "build") && passedId(lv.id)) for (const it of lv.items) if (!seen[it.t]) { seen[it.t] = true; out.push({ c: it.t, py: it.py, known: false }); }
+    for (const b of BK) if (passedId(b.id)) for (const p of b.pages) for (let k = 0; k < p.t.length; k++) { const c = p.t.charAt(k); if (b.newc.indexOf(c) >= 0 && !seen[c]) { seen[c] = true; out.push({ c: c, py: p.py[k] || "", known: false }); } }
     return out;
   }
   let resetArm = false;
@@ -2952,12 +2966,16 @@ function createPinyin(root             , A                        , BK        , 
     const pvb = el("button", "btn", "font-size:1.05em;width:100%;margin-bottom:.3em;" + (preview ? "background:#e8590c;box-shadow:0 .2em 0 #a63e00" : "background:#868e96;box-shadow:0 .2em 0 #495057"), [preview ? "👁 家长预览模式：开（点一下关掉）" : "👁 家长预览模式：关（点一下打开）"], () => setPreview(!preview));
     pvb.dataset.pvtoggle = "1";
     const pvSec = el("div", "", "background:#fff4e6;border-radius:.8em;padding:.5em;margin-bottom:.6em", [pvb, el("div", "", "font-size:.85em;opacity:.8", [preview ? "预览中：所有册的关卡、闯关、绘本都能打开。玩的结果不会保存，Lucas 的真实进度不变。关掉后恢复原来的进度和解锁。" : "打开后，所有册的关卡、闯关、绘本和认字测验都能直接玩，方便家长预览；不会改动 Lucas 的真实进度。"])]);
-    const done = LV.filter((l       ) => !hid(l) && (mem.best[l.id] || 0) > 0).length;
+    const puBtn = el("button", "btn", "font-size:1.15em;width:100%;min-height:56px;margin-bottom:.3em;background:#845ef7;box-shadow:0 .2em 0 #5f3dc4", ["🔓 家长按关卡解锁"], () => { puMsg = ""; puArm = false; go("punlock"); });
+    puBtn.dataset.puopen = "1";
+    const puSec = el("div", "", "background:#f3f0ff;border-radius:.8em;padding:.5em;margin-bottom:.6em", [puBtn, el("div", "", "font-size:.85em;opacity:.8", ["Lucas 在别的设备上已经做过的关，可以在这里直接标记为已过关，不用重做。设置只保存在这台设备上。"])]);
+    const done = LV.filter((l       ) => !hid(l) && passedId(l.id)).length; const donePm = LV.filter((l       ) => !hid(l) && parentOnly(l.id)).length;
     const lc = learnedChars();
     const ptSec = placementSection();
     const body = el("div", "scroll", "background:rgba(255,255,255,.9);border-radius:1em;padding:.8em", [
-      el("div", "", "font-size:1.1em;font-weight:800", ["已过关：" + done + " / " + LV.filter((l       ) => !hid(l)).length + "　　星星：⭐" + mem.total]),
+      el("div", "", "font-size:1.1em;font-weight:800", ["已过关：" + done + " / " + LV.filter((l       ) => !hid(l)).length + (donePm ? "（含家长标记 " + donePm + "）" : "") + "　　星星：⭐" + mem.total]),
       pvSec,
+      puSec,
       ptSec,
       el("div", "", "font-size:1.1em;font-weight:800;margin-top:.7em", ["认识的字（" + lc.length + " 个）"]),
       el("div", "", "font-size:.85em;opacity:.7", ["蓝色＝原来就认识，绿色＝在游戏里新学的"]),
@@ -2966,13 +2984,145 @@ function createPinyin(root             , A                        , BK        , 
     for (const x of lc) g.appendChild(el("div", "", "width:3.6em;text-align:center;border-radius:.6em;padding:.2em 0;background:" + (x.known ? "#dbe4ff" : "#d3f9d8"), [el("div", "pyf", "font-size:.8em", [x.py]), el("div", "han", "font-size:1.8em;line-height:1.1", [x.c])]));
     body.appendChild(g);
     body.appendChild(el("div", "", "font-size:1.1em;font-weight:800;margin-top:.8em", ["关卡进度"]));
-    LV.forEach((lv       , i        ) => { if (!hid(lv)) body.appendChild(el("div", "", "display:flex;justify-content:space-between;padding:.25em 0;border-bottom:1px solid #eee;font-size:.95em", [lv.name, el("span", "", "color:#f59f00", [unlocked(i) ? starTxt(mem.best[lv.id] || 0) : "🔒"])])); });
+    LV.forEach((lv       , i        ) => { if (!hid(lv)) body.appendChild(el("div", "", "display:flex;justify-content:space-between;padding:.25em 0;border-bottom:1px solid #eee;font-size:.95em", [lv.name, el("span", "", "color:#f59f00", [unlocked(i) ? (parentOnly(lv.id) ? "🔓 家长解锁" : starTxt(mem.best[lv.id] || 0)) : "🔒"])])); });
     const rb = el("button", "btn", "font-size:1em;margin-top:1em;background:" + (resetArm ? "#c92a2a" : "#868e96") + ";box-shadow:none", [resetArm ? "再点一次确认清除" : "清除全部进度"], () => {
       if (!resetArm) { resetArm = true; render(); return; }
-      resetArm = false; mem = { best: {}, total: 0, ms: 0, kn: mem.kn || {} }; save(); refreshLessons(); render();
+      resetArm = false; mem = { best: {}, total: 0, ms: 0, kn: mem.kn || {}, pm: {} }; save(); refreshLessons(); render();
     });
     body.appendChild(rb);
     col.appendChild(body);
+  }
+
+
+  // ---------- 家长按关卡解锁 ----------
+  // 全部 6 册的关卡目录（含尚未加载的第 2–6 册）：id|名称|kind|fam|字|册
+  const PU_CAT = "k1|认识的字①|char|known|人我山大小|1;k2|认识的字②|char|known|一二三四|1;s1a|四五快读1课 口中上下|char|new|口中上下|1;s1b|四五快读1课 哭笑爸妈|char|new|哭笑爸妈|1;s1c|四五快读1课 天太月|char|new|天太月|1;b1|绘本《大山上天》|book|book||1;v1|单韵母 a o e|sound|v|aoe|1;s2a|四五快读2课 地阳亮星|char|new|地阳亮星|1;s2b|四五快读2课 云火水|char|new|云火水|1;b2|绘本《大屁上天》|book|book||1;v2|单韵母 i u ü|sound|v|iuü|1;s3a|四五快读3课 土石木|char|new|土石木|1;s3b|四五快读3课 好有田|char|new|好有田|1;b3|绘本《大石蛋》|book|book||1;tn|四声歌|tone|tone|māmámǎmàyīyíyǐyìwūwúwǔwù|1;ck1|闯关：单韵母和声调|check|check||1;s4a|四五快读4课 牛羊耳目|char|new|牛羊耳目|1;s4b|四五快读4课 聪心和|char|new|聪心和|1;b4|绘本《小羊飞上天》|book|book||1;i1|声母 b p m f|sound|i|bpmf|1;ck2|闯关：拼 b p m f|check|check||1;s5a|四五快读5课 明头眉鼻|char|new|明头眉鼻|1;s5b|四五快读5课 手花树五|char|new|手花树五|1;b5|绘本《五朵花》|book|book||1;i2|声母 d t n l|sound|i|dtnl|1;p1|拼一拼①|build|build|大爸妈马土力|1;ck3|闯关：拼 d t n l|check|check||1;s6a|四五快读6课 草叶日风|char|new|草叶日风|1;s6b|四五快读6课 雨的孩六|char|new|雨的孩六|1;b6|绘本《大叶伞》|book|book||1;i3|声母 g k h|sound|i|gkh|1;ck4|闯关：拼 g k h|check|check||1;s7a|四五快读7课 白红是家|char|new|白红是家|1;s7b|四五快读7课 多唱子七|char|new|多唱子七|1;b7|绘本《红辣椒》|book|book||1;i4|声母 j q x|sound|i|jqx|1;ck5|闯关：拼 j q x|check|check||1;s8a|四五快读8课 爱爷奶少|char|new|爱爷奶少|1;s8b|四五快读8课 歌不朋八|char|new|歌不朋八|1;b8|绘本《爷爷的大牙》|book|book||1;i5|声母 zh ch sh r|sound|i|zhchshr|1;ck6|闯关：拼 zh ch sh r|check|check||1;s9a|四五快读9课 宝在学书|char|new|宝在学书|1;s9b|四五快读9课 游友儿九|char|new|游友儿九|1;b9|绘本《屁屁小龙》|book|book||1;i6|声母 z c s|sound|i|zcs|1;i7|声母 y w|sound|i|yw|1;p2|拼一拼②|build|build|四一我五鱼目|1;ck7|闯关：全部声母|check|check||1;s10a|四五快读10课 贝生习看|char|new|贝生习看|1;s10b|四五快读10课 戏字气十|char|new|戏字气十|1;b10|绘本《小龙写大字》|book|book||1;s11a|四五快读11课 会见早雪|char|new|会见早雪|2;s11b|四五快读11课 鸡绿黄青|char|new|鸡绿黄青|2;s11c|四五快读11课 鱼做飞跑|char|new|鱼做飞跑|2;s11d|四五快读11课 要吃鸟他|char|new|要吃鸟他|2;b11|绘本《雪人的鼻子》|book|book||2;f1|复韵母 ai ei ui ao ou|sound|f|aieiuiaoou|2;ck8|闯关：复韵母 ai ei ui ao ou|check|check||2;s12a|四五快读12课 们春夏秋|char|new|们春夏秋|2;s12b|四五快读12课 冬季都个|char|new|冬季都个|2;b12|绘本《睡四季的小龙》|book|book||2;f2|复韵母 iu ie üe er|sound|f|iuieüeer|2;p3|拼一拼③|build|build|二白牛六草头|2;ck9|闯关：复韵母 iu ie üe er|check|check||2;s13a|四五快读13课 狗猫蓝落|char|new|狗猫蓝落|2;s13b|四五快读13课 真开说也|char|new|真开说也|2;b13|绘本《比一比》|book|book||2;zt1|整体认读 zhi chi shi ri|sound|zt|zhichishiri|2;s14a|四五快读14课 马米哥姐|char|new|马米哥姐|2;s14b|四五快读14课 来黑去出|char|new|来黑去出|2;b14|绘本《小龙的大肚子》|book|book||2;zt2|整体认读 zi ci si|sound|zt|zicisi|2;zt3|整体认读 yi wu yu|sound|zt|yiwuyu|2;ck10|闯关：整体认读|check|check||2;s15a|四五快读15课 跳着了你|char|new|跳着了你|2;s15b|四五快读15课 又弟妹东|char|new|又弟妹东|2;b15|绘本《跳跳床》|book|book||2;f3|鼻韵母 an en in un ün|sound|f|aneninunün|2;s16a|四五快读16课 就还快得|char|new|就还快得|2;s16b|四五快读16课 西乐到起|char|new|西乐到起|2;b16|绘本《找帽子》|book|book||2;f4|鼻韵母 ang eng ing ong|sound|f|angengingong|2;p4|拼一拼④|build|build|人山三门云羊|2;ck11|闯关：鼻韵母|check|check||2;s17a|四五快读17课 玩捉迷球|char|new|玩捉迷球|2;s17b|四五快读17课 很高鸭哈|char|new|很高鸭哈|2;b17|绘本《小鸭踢球》|book|book||2;zt4|整体认读 ye yue yuan|sound|zt|yeyueyuan|2;zt5|整体认读 yin yun ying|sound|zt|yinyunying|2;ck12|闯关：整体认读 ye yue yin|check|check||2;s18a|四五快读18课 方爬藏兴|char|new|方爬藏兴|2;s18b|四五快读18课 向对能叫|char|new|向对能叫|2;b18|绘本《捉迷藏》|book|book||2;p5|拼一拼⑤|build|build|鸡米去哥他打|2;p6|拼一拼⑥|build|build|黑来跑狗猫高|2;s19a|四五快读19课 变问成再|char|new|变问成再|2;s19b|四五快读19课 急教门只|char|new|急教门只|2;b19|绘本《小龙学魔法》|book|book||2;p7|拼一拼⑦|build|build|门真冬方能春|2;ck13|闯关：第2册大闯关|check|check||2;s20a|四五快读20课 回公打兔|char|new|回公打兔|2;s20b|四五快读20课 请过吗泳|char|new|请过吗泳|2;b20|绘本《小兔过河》|book|book||2;s21a|四五快读21课 虫把驮鹅|char|new|虫把驮鹅|3;s21b|四五快读21课 河礼背拿|char|new|河礼背拿|3;s21c|四五快读21课 里后谢边|char|new|里后谢边|3;s21d|四五快读21课 貌班幼园|char|new|貌班幼园|3;b21|绘本《大白鹅过河》|book|book||3;t1|三拼音节 ia ua uo|sound|t|iauauo|3;p8|拼一拼⑧|build|build|家花火说多过|3;ck14|闯关：三拼 ia ua uo|check|check||3;s22a|四五快读22课 照婆甜梦|char|new|照婆甜梦|3;s22b|四五快读22课 老盒尺刀|char|new|老盒尺刀|3;b22|绘本《小龙的梦》|book|book||3;ur|小ü见了 j q x y|sound|ur|juquxuyu|3;ck15|闯关：小ü去两点|check|check||3;s23a|四五快读23课 时正文具|char|new|时正文具|3;s23b|四五快读23课 笔画长放|char|new|笔画长放|3;b23|绘本《小龙画画》|book|book||3;t2|三拼音节 uai iao|sound|t|uaiiao|3;ck16|闯关：三拼 uai iao|check|check||3;s24a|四五快读24课 用总尾巴|char|new|用总尾巴|3;s24b|四五快读24课 玉尖竹苗|char|new|玉尖竹苗|3;b24|绘本《熊猫的竹子》|book|book||3;t3|三拼音节 ian iang iong|sound|t|ianiangiong|3;p9|拼一拼⑨|build|build|鸟跳笑边天亮|3;ck17|闯关：三拼 ian iang iong|check|check||3;s25a|四五快读25课 听话猴猩|char|new|听话猴猩|3;s25b|四五快读25课 给进告电|char|new|给进告电|3;b25|绘本《猴子打电话》|book|book||3;t4|三拼音节 uan uang üan|sound|t|uanuangüan|3;p10|拼一拼⑩|build|build|快黄床电话猴|3;ck18|闯关：三拼 uan uang üan|check|check||3;s26a|四五快读26课 诉念饭乖|char|new|诉念饭乖|3;s26b|四五快读26课 想面住前|char|new|想面住前|3;b26|绘本《一大口面条》|book|book||3;s27a|四五快读27课 从同没送|char|new|从同没送|3;s27b|四五快读27课 果工厂产|char|new|果工厂产|3;b27|绘本《水果工厂》|book|book||3;ck19|闯关：三拼大复习|check|check||3;s28a|四五快读28课 动关找按|char|new|动关找按|3;s28b|四五快读28课 年节桃荷|char|new|年节桃荷|3;b28|绘本《不要按！》|book|book||3;s29a|四五快读29课 菊梅冷它|char|new|菊梅冷它|3;s29b|四五快读29课 怕躲勇敢|char|new|怕躲勇敢|3;b29|绘本《勇敢的小龙》|book|book||3;s30a|四五快读30课 堆仗柳农|char|new|堆仗柳农|3;s30b|四五快读30课 民伯种最|char|new|民伯种最|3;b30|绘本《打雪仗》|book|book||3;p11|拼一拼⑪|build|build|虫河桃梅堆最|3;ck20|闯关：拼音大毕业|check|check||3;s31a|四五快读31课 片吹浇燕|char|new|片吹浇燕|4;s31b|四五快读31课 睡醒蛙呱|char|new|睡醒蛙呱|4;s31c|四五快读31课 南椅坐身|char|new|南椅坐身|4;s31d|四五快读31课 吧桌步抱|char|new|吧桌步抱|4;b31|绘本《青蛙的叶片》|book|book||4;s32a|四五快读32课 摔声谁呢|char|new|摔声谁呢|4;s32b|四五快读32课 认原痛喊|char|new|认原痛喊|4;b32|绘本《谁在喊痛》|book|book||4;s33a|四五快读33课 狼啦赶救|char|new|狼啦赶救|4;s33b|四五快读33课 假掉路碰|char|new|假掉路碰|4;b33|绘本《狼的假牙》|book|book||4;p12|拼一拼⑫|build|build|蛙坐抱狼路喊|4;ck21|闯关：拼音复习①|check|check||4;s34a|四五快读34课 哪呀两逃|char|new|哪呀两逃|4;s34b|四五快读34课 走她点音|char|new|走她点音|4;b34|绘本《镜子里的大龙》|book|book||4;s35a|四五快读35课 可伸缝夹|char|new|可伸缝夹|4;s35b|四五快读35课 根棍丢灰|char|new|根棍丢灰|4;b35|绘本《伸手！伸手！》|book|book||4;s36a|四五快读36课 萝卜熟拔|char|new|萝卜熟拔|4;s36b|四五快读36课 拉鼠咕咚|char|new|拉鼠咕咚|4;b36|绘本《拔萝卜》|book|book||4;p13|拼一拼⑬|build|build|两走根拉鼠洞|4;ck22|闯关：拼音复习②|check|check||4;s37a|四五快读37课 倒抬晚左|char|new|倒抬晚左|4;s37b|四五快读37课 右怎么办|char|new|右怎么办|4;b37|绘本《左手右手》|book|book||4;s38a|四五快读38课 知道午这|char|new|知道午这|4;s38b|四五快读38课 座洞什害|char|new|座洞什害|4;b38|绘本《山洞里有什么》|book|book||4;s39a|四五快读39课 付顶角死|char|new|付顶角死|4;s39b|四五快读39课 扑期带分|char|new|扑期带分|4;b39|绘本《分西瓜》|book|book||4;s40a|四五快读40课 清今昨光|char|new|清今昨光|4;s40b|四五快读40课 阴错指拇|char|new|阴错指拇|4;b40|绘本《小龙的影子》|book|book||4;p14|拼一拼⑭|build|build|光今错指带顶|4;ck23|闯关：第4册大闯关|check|check||4;s41a|四五快读41课 食无名加|char|new|食无名加|5;s41b|四五快读41课 共事帮饿|char|new|共事帮饿|5;s41c|四五快读41课 肚狮觉毛|char|new|肚狮觉毛|5;s41d|四五快读41课 求等香肉|char|new|求等香肉|5;b41|绘本《饿肚子的狮子》|book|book||5;s42a|四五快读42课 张网咬力|char|new|张网咬力|5;s42b|四五快读42课 啊牙嘴漂|char|new|啊牙嘴漂|5;b42|绘本《大嘴巴》|book|book||5;s43a|四五快读43课 胡虎贴才|char|new|胡虎贴才|5;s43b|四五快读43课 数更朵纸|char|new|数更朵纸|5;b43|绘本《老虎的胡子》|book|book||5;p15|拼一拼⑮|build|build|虎纸牙肉网毛|5;s44a|四五快读44课 圆圈亲脸|char|new|圆圈亲脸|5;s44b|四五快读44课 眼睛接外|char|new|眼睛接外|5;b44|绘本《圆圆的脸》|book|book||5;s45a|四五快读45课 笨以自己|char|new|笨以自己|5;s45b|四五快读45课 慢难练每|char|new|慢难练每|5;b45|绘本《笨笨的小龙》|book|book||5;ck24|闯关：拼音复习③|check|check||5;s46a|四五快读46课 颗样因为|char|new|颗样因为|5;s46b|四五快读46课 离近象船|char|new|离近象船|5;b46|绘本《大象坐船》|book|book||5;s47a|四五快读47课 闪金美丽|char|new|闪金美丽|5;s47b|四五快读47课 当扇满干|char|new|当扇满干|5;b47|绘本《大扇子》|book|book||5;p16|拼一拼⑯|build|build|脸眼船象慢金|5;s48a|四五快读48课 朝熊娃汽|char|new|朝熊娃汽|5;s48b|四五快读48课 车北京往鸣|char|new|车北京往鸣|5;b48|绘本《熊娃娃开汽车》|book|book||5;s49a|四五快读49课 鹿森林采|char|new|鹿森林采|5;s49b|四五快读49课 蘑菇篮直|char|new|蘑菇篮直|5;b49|绘本《采蘑菇》|book|book||5;s50a|四五快读50课 摸苔所科|char|new|摸苔所科|5;s50b|四五快读50课 灯应该题|char|new|灯应该题|5;b50|绘本《小龙摸灯》|book|book||5;p17|拼一拼⑰|build|build|鹿车灯林熊篮|5;ck25|闯关：第5册大闯关|check|check||5;s51a|四五快读51课 停而窗刚|char|new|停而窗刚|6;s51b|四五快读51课 撞比记串|char|new|撞比记串|6;s51c|四五快读51课 被够命颈|char|new|被够命颈|6;s51d|四五快读51课 定吓啄破|char|new|定吓啄破|6;b51|绘本《小龙撞到窗》|book|book||6;s52a|四五快读52课 湖棵瓜透腿|char|new|湖棵瓜透腿|6;s52b|四五快读52课 狐狸粗竿跟|char|new|狐狸粗竿跟|6;b52|绘本《狐狸的竿子》|book|book||6;s53a|四五快读53课 钓甩钩忘装|char|new|钓甩钩忘装|6;s53b|四五快读53课 饵算桶坏忙|char|new|饵算桶坏忙|6;b53|绘本《小龙去钓鱼》|book|book||6;p18|拼一拼⑱|build|build|钓甩桶忙湖腿|6;s54a|四五快读54课 洗忽然全条|char|new|洗忽然全条|6;s54b|四五快读54课 怪物猪影信|char|new|怪物猪影信|6;b54|绘本《墙上的怪物》|book|book||6;s55a|四五快读55课 呼结冰枝|char|new|呼结冰枝|6;s55b|四五快读55课 发抖暖屋|char|new|发抖暖屋|6;s55c|四五快读55课 法件于|char|new|法件于|6;b55|绘本《冰上的小龙》|book|book||6;ck26|闯关：拼音复习④|check|check||6;s56a|四五快读56课 松帽戴热候|char|new|松帽戴热候|6;s56b|四五快读56课 劳流汗凉别|char|new|劳流汗凉别|6;b56|绘本《帽子飞了》|book|book||6;s57a|四五快读57课 整盖怜窝|char|new|整盖怜窝|6;s57b|四五快读57课 病受羽望|char|new|病受羽望|6;d57|多音字：还 觉 着|char|new|还觉着|6;b57|绘本《可怜的小鸟》|book|book||6;p19|拼一拼⑲|build|build|猪冰帽汗凉窗|6;s58a|四五快读58课 骑行远经旁|char|new|骑行远经旁|6;s58b|四五快读58课 婶呵稀奇|char|new|婶呵稀奇|6;b58|绘本《稀奇的大鹅》|book|book||6;s59a|四五快读59课 祝贺哟脑|char|new|祝贺哟脑|6;s59b|四五快读59课 呆床闹钟|char|new|呆床闹钟|6;s59c|四五快读59课 拨准备|char|new|拨准备|6;b59|绘本《闹钟不见了》|book|book||6;s60a|四五快读60课 其实轻响|char|new|其实轻响|6;s60b|四五快读60课 迟已叠包|char|new|迟已叠包|6;s60c|四五快读60课 碗写冒您|char|new|碗写冒您了|6;b60|绘本《要迟到了》|book|book||6;p20|拼一拼⑳|build|build|床钟碗写包骑|6;ck27|闯关：第6册大闯关|check|check||6".split(";").map((x        ) => { const f = x.split("|"); return { id: f[0], name: f[1], kind: f[2], fam: f[3], base: f[4], vol: +f[5] }; });
+  const PU_VOLNAME = (v        )         => "四五快读 第" + v + "册";
+  let puN = "10"; let puMsg = ""; let puArm = false; let puLoading = false;
+  // 按 refreshLessons 同样的规则，算出全部 6 册里哪些关会被隐藏、显示什么名字（已加载的册直接用 LV 的真实状态）
+  function puList()                                             {
+    const kn                         = preview ? {} : (mem.kn || {});
+    const live                         = {};
+    for (const l of LV) live[l.id] = l;
+    const rows                                          = PU_CAT.map((c       ) => ({ id: c.id, name: c.name, kind: c.kind, fam: c.fam, base: c.base.split(""), vol: c.vol, hidden: false }));
+    const groups                                = [];
+    for (const r of rows) {
+      if (r.kind !== "char" || r.fam !== "new") continue;
+      const m = /^s(\d+)[a-z]$/.exec(r.id); if (!m) continue;
+      const n = +m[1]; let g = groups[groups.length - 1];
+      if (!g || g.n !== n) { g = { n: n, lvs: [] }; groups.push(g); }
+      g.lvs.push(r);
+    }
+    let carry           = [];
+    groups.forEach((g                             , gi        ) => {
+      let rem           = carry.slice(); carry = [];
+      for (const l of g.lvs) for (const c of l.base) if (kn[c] !== 1) rem.push(c);
+      if (rem.length > 0 && rem.length <= 2 && gi < groups.length - 1) { carry = rem; rem = []; }
+      const k = rem.length ? Math.min(g.lvs.length, Math.ceil(rem.length / 4)) : 0;
+      let pos = 0;
+      g.lvs.forEach((l       , j        ) => {
+        let items           ;
+        if (j < k) { const sz = Math.ceil((rem.length - pos) / (k - j)); items = rem.slice(pos, pos + sz); pos += sz; } else items = [];
+        l.hidden = items.length === 0;
+        const same = l.base.length === items.length && l.base.every((x        , q        ) => x === items[q]);
+        if (!same) l.name = "四五快读" + g.n + "课 " + items.join("");
+      });
+    });
+    const out                                          = []; let num = 0;
+    for (const r of rows) {
+      const lv = live[r.id];
+      const hidden = lv ? hid(lv) : r.hidden;
+      const name = lv ? lv.name : r.name;
+      if (hidden) continue;
+      num++;
+      out.push({ id: r.id, name: name, kind: r.kind, vol: r.vol, num: num, loaded: !!lv });
+    }
+    return out;
+  }
+  function puMarkUpto(n        )       {
+    const list = puList(); const k = Math.max(0, Math.min(list.length, Math.floor(n)));
+    if (!mem.pm) mem.pm = {};
+    for (let q = 0; q < k; q++) mem.pm[list[q].id] = 1;
+    save(); refreshLessons(); maybeLoad(); puLoadNeeded();
+    puMsg = k ? "已把第 1 – " + k + " 关标记为家长已过关" + (k < list.length ? "，第 " + (k + 1) + " 关已打开。" : "。") : "";
+  }
+  function puUnmark(id        )       { if (mem.pm) delete mem.pm[id]; save(); refreshLessons(); }
+  function puTap(q        )       {
+    if (preview) { puMsg = "预览模式中不能修改家长标记，请先关掉预览模式。"; render(); return; }
+    const list = puList(); const r = list[q]; if (!r) return;
+    if (pmk(r.id)) { puUnmark(r.id); puMsg = "已取消第 " + r.num + " 关的家长标记" + ((mem.best[r.id] || 0) > 0 ? "（Lucas 自己玩到的星星保留）。" : "。"); }
+    else { puMarkUpto(q + 1); }
+    sfx("tap"); render();
+  }
+  // 家长标记让后面的册可以打开时，依次把需要的册加载进来
+  function puLoadNeeded()       {
+    if (puLoading) return;
+    const nv = nextVol(); if (!nv || vst[nv.v] === "loading" || !volReady(nv)) { if (nv && vst[nv.v] === "loading") setTimeout(() => puLoadNeeded(), 800); return; }
+    puLoading = true;
+    loadVol(nv).then(() => { puLoading = false; setTimeout(() => puLoadNeeded(), 50); if (screen === "punlock") render(); }, () => { puLoading = false; });
+  }
+  function rPUnlock(col             )       {
+    col.appendChild(el("div", "", "display:flex;align-items:center;gap:.5em;flex:none;margin-bottom:.4em", [
+      el("button", "btn b", "font-size:1.1em;min-height:52px", ["◀ 返回"], () => { puArm = false; go("parent"); }),
+      el("div", "", "font-size:1.4em;font-weight:900;flex:1", ["🔓 家长按关卡解锁"]),
+    ]));
+    const list = puList();
+    const nPm = list.filter((r       ) => pmk(r.id)).length;
+    const body = el("div", "scroll", "background:rgba(255,255,255,.92);border-radius:1em;padding:.7em", []);
+    body.appendChild(el("div", "", "font-size:.95em;line-height:1.5;text-align:left", ["点某一关，就把第 1 关到这一关都标记为「家长已过关」，下一关自动打开。再点一下已标记的关，只取消这一关的家长标记，Lucas 自己玩到的星星不会丢。"]));
+    body.appendChild(el("div", "", "font-size:.85em;opacity:.75;text-align:left;margin-top:.2em", ["家长标记的关卡算过关、能解锁后面的关卡和绘本，但不加星星，地图上显示「🔓 家长解锁」。关卡编号和孩子在地图上看到的一样，包含 6 册共 " + list.length + " 关。"]));
+    body.appendChild(el("div", "", "font-size:.85em;color:#c2255c;text-align:left;margin-top:.2em", ["注意：设置只保存在当前这台设备上。电脑上做过的进度不会自动同步，请在 iPad 上也这样设置一次。"]));
+    if (preview) body.appendChild(el("div", "", "font-size:.95em;font-weight:800;color:#e8590c;margin-top:.3em", ["预览模式中不能修改，请先关掉家长预览模式。"]));
+    const qrow = el("div", "", "display:flex;align-items:center;gap:.4em;flex-wrap:wrap;margin:.6em 0 .3em;background:#f3f0ff;border-radius:.8em;padding:.5em", []);
+    qrow.appendChild(el("div", "", "font-size:1.1em;font-weight:900", ["标记前"]));
+    const inp = document.createElement("input"); inp.type = "number"; inp.inputMode = "numeric"; inp.min = "1"; inp.max = String(list.length); inp.value = puN;
+    inp.style.cssText = "width:4.2em;font-size:1.3em;font-weight:900;text-align:center;padding:.35em .2em;border-radius:.5em;border:.12em solid #845ef7;min-height:52px;box-sizing:border-box";
+    inp.dataset.pun = "1";
+    inp.addEventListener("input", () => { puN = inp.value; });
+    const minus = el("button", "btn b", "font-size:1.3em;min-width:52px;min-height:52px;padding:.2em .5em", ["－"], () => { puN = String(Math.max(1, (parseInt(puN, 10) || 1) - 1)); render(); });
+    const plus = el("button", "btn b", "font-size:1.3em;min-width:52px;min-height:52px;padding:.2em .5em", ["＋"], () => { puN = String(Math.min(list.length, (parseInt(puN, 10) || 0) + 1)); render(); });
+    qrow.appendChild(minus); qrow.appendChild(inp); qrow.appendChild(plus);
+    qrow.appendChild(el("div", "", "font-size:1.1em;font-weight:900", ["关已过关"]));
+    const qb = el("button", "btn", "font-size:1.1em;min-height:52px;background:#845ef7;box-shadow:0 .2em 0 #5f3dc4", ["确定"], () => {
+      if (preview) { puMsg = "预览模式中不能修改家长标记，请先关掉预览模式。"; render(); return; }
+      const n = parseInt(puN, 10); if (!(n >= 1)) { puMsg = "请先填要标记的关数，比如 10。"; render(); return; }
+      puMarkUpto(n); sfx("tap"); render();
+    });
+    qb.dataset.puquick = "1"; qrow.appendChild(qb);
+    body.appendChild(qrow);
+    if (puMsg) { const mm = el("div", "", "font-weight:800;color:#5f3dc4;margin:.2em 0 .4em", [puMsg]); mm.dataset.pumsg = "1"; body.appendChild(mm); }
+    const nv = nextVol();
+    if (nv && (vst[nv.v] === "loading" || puLoading)) body.appendChild(el("div", "", "font-size:.9em;opacity:.8", ["正在加载" + nv.name + "… " + (vpct[nv.v] || 0) + "%"]));
+    body.appendChild(el("div", "", "font-size:.95em;font-weight:800;margin:.3em 0", ["家长已标记：" + nPm + " 关"]));
+    let curVol = 0;
+    list.forEach((r       , q        ) => {
+      if (r.vol !== curVol) {
+        curVol = r.vol;
+        const inVol = list.filter((x       ) => x.vol === r.vol);
+        const cnt = inVol.filter((x       ) => passedId(x.id)).length;
+        const h = el("div", "", "position:sticky;top:0;background:#e5dbff;color:#5f3dc4;font-weight:900;font-size:1.05em;padding:.4em .6em;border-radius:.5em;margin:.6em 0 .2em;display:flex;justify-content:space-between;gap:.3em;flex-wrap:wrap;z-index:2", [el("span", "", "white-space:nowrap", ["📚 " + PU_VOLNAME(r.vol) + "（第 " + inVol[0].num + " – " + inVol[inVol.length - 1].num + " 关）"]), el("span", "", "font-size:.9em;white-space:nowrap", ["已过关 " + cnt + "/" + inVol.length])]);
+        h.dataset.puvol = String(r.vol); body.appendChild(h);
+      }
+      const real = (mem.best[r.id] || 0) > 0; const mk = pmk(r.id);
+      const st = real ? (r.kind === "book" ? "🏅 已读完" : r.kind === "check" ? "🏁 已通过 " + starTxt(mem.best[r.id] || 0) : "已过关 " + starTxt(mem.best[r.id] || 0)) + (mk ? " · 家长标记" : "") : mk ? "🔓 家长标记已过关" : "未过关";
+      const row = el("button", "", "display:flex;align-items:center;gap:.5em;width:100%;min-height:56px;box-sizing:border-box;text-align:left;border:none;border-bottom:1px solid #eee;padding:.35em .4em;font-size:1em;cursor:pointer;border-radius:.4em;background:" + (mk && !real ? "#f3f0ff" : real ? "#fff9db" : "#fff") + ";color:#333",
+        [
+          el("div", "", "min-width:2.6em;font-weight:900;font-size:1.15em;color:#868e96;text-align:right", [String(r.num)]),
+          el("div", "", "flex:1;font-weight:800;line-height:1.25", [r.name]),
+          el("div", "", "font-size:.9em;font-weight:800;white-space:nowrap;color:" + (real ? "#f59f00" : mk ? "#5f3dc4" : "#adb5bd"), [st]),
+          el("div", "", "min-width:2em;text-align:center;font-size:1.5em", [mk ? "☑️" : "⬜️"]),
+        ], () => puTap(q));
+      row.dataset.puid = r.id; row.dataset.punum = String(r.num); row.dataset.pust = real ? "real" : mk ? "pm" : "no";
+      body.appendChild(row);
+    });
+    const cb = el("button", "btn", "font-size:1em;min-height:52px;margin-top:1em;background:" + (puArm ? "#c92a2a" : "#868e96") + ";box-shadow:none", [puArm ? "再点一次确认清除全部家长标记" : "清除全部家长标记（不影响 Lucas 的星星）"], () => {
+      if (preview) { puMsg = "预览模式中不能修改。"; render(); return; }
+      if (!puArm) { puArm = true; render(); return; }
+      puArm = false; mem.pm = {}; save(); refreshLessons(); puMsg = "已清除全部家长标记。"; render();
+    });
+    cb.dataset.puclear = "1"; body.appendChild(cb);
+    col.appendChild(body);
+    puLoadNeeded();
   }
 
   // ---------- parent gate ----------
@@ -3132,7 +3282,7 @@ function createPinyin(root             , A                        , BK        , 
     col.appendChild(el("div", "", "font-size:4em", ["📦🚚"]));
     col.appendChild(el("div", "", "font-size:1.7em;font-weight:900;color:#5f3dc4;margin:.3em 0", ["要把进度搬到这台设备吗？"]));
     col.appendChild(el("div", "", "font-size:1.1em;font-weight:700;line-height:1.6;background:rgba(255,255,255,.9);border-radius:1em;padding:.6em 1em", [
-      el("div", "", "", ["搬来的进度：过关 " + cnt(o.best) + " 个，⭐" + o.total]),
+      el("div", "", "", ["搬来的进度：过关 " + cnt(o.best) + " 个，⭐" + o.total + (o.pm && Object.keys(o.pm).length ? "，家长标记 " + Object.keys(o.pm).length + " 关" : "")]),
       el("div", "", "", ["这台设备：过关 " + cnt(mem.best) + " 个，⭐" + mem.total]),
       el("div", "", "font-size:.85em;opacity:.75", ["每一关都保留更好的成绩，不会清掉任何东西"]),
     ]));
@@ -3702,7 +3852,7 @@ function createPinyin(root             , A                        , BK        , 
       const card = el("button", "ch", "padding:.35em;position:relative;justify-content:flex-start;" + (done ? "border-color:#fcc419" : ""), [
         cover,
         el("div", "", "font-size:1em;font-weight:900;margin-top:.25em;line-height:1.2", ["《" + b.title + "》"]),
-        el("div", "", "font-size:.8em;opacity:.75", [done ? "已读完" : ok ? "可以读啦！" : "完成第" + li + "关解锁"]),
+        el("div", "", "font-size:.8em;opacity:.75", [done ? "已读完" : parentOnly(b.id) ? "🔓 家长解锁 · 可以读啦！" : ok ? "可以读啦！" : "完成第" + li + "关解锁"]),
         done ? el("div", "", "position:absolute;right:.1em;top:.05em;font-size:2.2em;filter:drop-shadow(0 .1em .1em rgba(0,0,0,.3))", ["🏅"]) : null,
         ok ? null : el("div", "", "position:absolute;left:50%;top:28%;transform:translate(-50%,-50%);font-size:2.4em", ["🔒"]),
       ], () => { if (!ok) { sfx("no"); say("先完成前面的关卡哦！"); return; } openBook(k); });
