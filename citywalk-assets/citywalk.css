@@ -328,3 +328,4 @@ body.gopen #scene .sdock{opacity:0}
 .gal .gi{flex:0 0 100%;height:100%;scroll-snap-align:center;position:relative}.gal .gi img{width:100%;height:100%;object-fit:cover;display:block}
 .gcnt{position:absolute;right:8px;bottom:6px;background:rgba(0,0,0,.45);color:#fff;font-size:11px;padding:2px 8px;border-radius:10px;pointer-events:none}
 .pcim .simtag{left:8px!important;right:auto!important}
+.amrow{display:flex;flex-wrap:wrap;gap:0 8px}.amapbtn.nav{background:#17895b}
