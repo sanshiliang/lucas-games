@@ -170,7 +170,9 @@ function vblock(s){
 }
 function lsrc(k){return 'citywalk-assets/lucas/'+k+'.webp'+V}
 function polaroid(k,set,cls){var S=D.LUCAS.sets[set];return '<figure class="pola '+(cls||'')+'" data-k="'+k+'" data-cap="'+esc(S.title)+' · '+esc(S.date)+'"><img src="'+lsrc(k,true)+'" alt="Lucas 在'+esc(S.title)+'" loading="lazy"><figcaption><b>Lucas 来过</b> · '+esc(S.date)+'<small>'+esc(S.title)+'</small></figcaption></figure>'}
-function gallery(sets){var L=D.LUCAS,h='<div class="sec lgal"><h3>Lucas 的足迹</h3>';sets.forEach(function(st){var S=L.sets[st];h+='<div class="lgh">'+esc(S.title)+' <small>'+esc(S.date)+'</small></div><div class="lgrow">'+S.photos.map(function(k){return polaroid(k,st,'g')}).join('')+'</div>'});return h+'</div>'}
+function setSpot(st){var m=D.LUCAS.spot||{};for(var k in m)if(m[k]===st)return k;return null}
+function NAMEOF(sid){var n=null;D.SZ.concat(D.OTHER).forEach(function(r){(r.spots||[]).forEach(function(s){if(s.id===sid)n=s.name})});return n}
+function gallery(sets){var L=D.LUCAS,h='<div class="sec lgal"><h3>Lucas 的足迹 <small>点地点名称，看这个地方的详情</small></h3>';sets.forEach(function(st){var S=L.sets[st],sid=setSpot(st);var hd=sid?'<button class="lgh lgo" data-goto="'+esc(sid)+'">👣 '+esc(NAMEOF(sid)||S.title)+' <small>'+esc(S.title)+' · '+esc(S.date)+' · '+S.photos.length+' 张 ›</small></button>':'<div class="lgh">'+esc(S.title)+' <small>'+esc(S.date)+'</small></div>';h+=hd+'<div class="lgrow">'+S.photos.map(function(k){return polaroid(k,st,'g')}).join('')+'</div>'});return h+'</div>'}
 function bindPola(root){[].forEach.call(root.querySelectorAll('.pola'),function(f){f.onclick=function(e){e.stopPropagation();$('lbimg').src=lsrc(f.getAttribute('data-k'));$('lbcap').textContent=f.getAttribute('data-cap');$('lightbox').classList.add('on')}})}
 function buildPolaroids(id){var box=$('spola');if(!box){box=document.createElement('div');box.id='spola';box.className='spola';$('scene').appendChild(box)}var L=D.LUCAS.scene[id];box.innerHTML=L?L.map(function(p,i){return polaroid(p[0],p[1],'s'+i)}).join(''):'';bindPola(box)}
 function worldPins(){var W=(D.LUCAS.world||{})[view]||{};var box=$('wtags');Object.keys(W).forEach(function(id){var t=box.querySelector('.tag[data-id="'+id+'"]');if(!t)return;var p=document.createElement('div');p.className='wpin';p.innerHTML='<img src="'+lsrc(W[id],true)+'" alt="Lucas 来过"><span>Lucas 来过</span>';p.onclick=function(e){e.stopPropagation();if(ws.moved)return;goScene(id,t)};t.appendChild(p)})}
@@ -202,11 +204,10 @@ function renderGuide(id){
   h+='<div class="sec"><h3>每个地方怎么玩 <small>'+spots.length+' 处</small></h3><button class="mapbtn allbtn2" id="allBtn2">📍 全部景点列表（可按类别筛选）</button>';
   spots.forEach(function(s){
     var tg=(s.tags||[]).map(function(t){return '<span>'+esc(t)+'</span>'}).join('');
-    h+='<div class="spot" id="sp-'+s.id+'"><div class="im">'+photo(s.id,s,true)+'<div class="tg">'+tg+'</div></div>'+pcredit(s.id)+'<div class="bx"><h4>'+esc(s.name)+(s.more?' <span class="nb">新</span>':'')+'</h4>'+((s.st||s.h)?'<div class="hline">'+(s.st?'📍 '+esc(s.st)+'街道':'')+(s.st&&s.h?'<br>':'')+(s.h?hline(s):'')+'</div>':'')+'<div class="arow">'+amap(s)+'</div>'+(window.CWJ?CWJ.section(s):'')+(s.more?'<div class="sbadges">'+(s.catL?'<span>'+(CATI[s.cat]||'')+' '+esc(s.catL)+'</span>':'')+(s.indoor?'<span>🏠 室内</span>':'')+(s.age?'<span>👶 '+esc(s.age)+'</span>':'')+(s.approx?'<span class="ap">≈ 位置为约</span>':'')+'</div>':'')+
+    h+='<div class="spot" id="sp-'+s.id+'"><div class="im">'+photo(s.id,s,true)+'<div class="tg">'+tg+'</div>'+(window.CWJ&&CWJ.badge?CWJ.badge(s.id):'')+'</div>'+pcredit(s.id)+'<div class="bx"><h4>'+esc(s.name)+(s.more?' <span class="nb">新</span>':'')+'</h4>'+((s.st||s.h)?'<div class="hline">'+(s.st?'📍 '+esc(s.st)+'街道':'')+(s.st&&s.h?'<br>':'')+(s.h?hline(s):'')+'</div>':'')+(window.CWJ?CWJ.section(s):'')+'<div class="arow">'+amap(s)+'</div>'+(s.more?'<div class="sbadges">'+(s.catL?'<span>'+(CATI[s.cat]||'')+' '+esc(s.catL)+'</span>':'')+(s.indoor?'<span>🏠 室内</span>':'')+(s.age?'<span>👶 '+esc(s.age)+'</span>':'')+(s.approx?'<span class="ap">≈ 位置为约</span>':'')+'</div>':'')+
       '<div class="row"><span class="k">怎么玩</span><span>'+esc(s.play)+'</span></div>'+
       vblock(s)+
       (s.mission?'<div class="mribbon"><b>战队任务</b>　'+esc(s.mission)+'</div>':'')+
-      (D.LUCAS.spot[s.id]&&!D.LUCAS.area[id]?'<div class="lgrow spotgal">'+D.LUCAS.sets[D.LUCAS.spot[s.id]].photos.map(function(k){return polaroid(k,D.LUCAS.spot[s.id],'g')}).join('')+'</div>':'')+
       (s.note&&s.note.length?'<div class="quote"><div class="qh">来自你的小红书收藏</div>'+s.note.map(function(n){return '<p>'+esc(n)+'</p>'}).join('')+'</div>':'')+'</div></div>';
   });
   h+='</div>';
@@ -231,6 +232,21 @@ $('gclose').onclick=closeGuide;
  g.addEventListener('touchmove',function(e){if(y0==null||isWide())return;var dy=e.touches[0].clientY-y0;if(dy>0){g.style.transition='none';g.style.transform='translateY('+dy+'px)'}},{passive:true});
  g.addEventListener('touchend',function(e){if(y0==null)return;var dy=e.changedTouches[0].clientY-y0;g.style.transition='';g.style.transform='';y0=null;if(!isWide()&&dy>110)closeGuide()})})();
 
+/* ---------- open a spot detail (from 足迹) ---------- */
+function spotAreaId(sid){var hit=null;D.SZ.concat(D.OTHER).forEach(function(r){(r.spots||[]).forEach(function(s){if(s.id===sid)hit=r.id})});return hit}
+function showSpot(aid,sid){
+  var o=areaOf(aid);if(!o)return;
+  var s=(o.a.spots||[]).filter(function(x){return x.id===sid})[0];if(!s)return;
+  closeGuide();$('drawer').classList.remove('on');
+  if(o.kind==='sz'&&s.lat!=null&&window.CWMAP){
+    var tries=0;(function wait(){var m=CWMAP.mode();if((m==='map'||m==='list')&&CWMAP.dbg().map){if(m==='list')CWMAP.setMode('map');CWMAP.select(sid);$('pcard').scrollTop=0;return}if(++tries<40)setTimeout(wait,150);else openGuide(sid)})();
+  }else openGuide(sid);
+}
+window.CWOPEN=function(sid){var aid=spotAreaId(sid);if(!aid)return;
+  if(cur===aid&&$('scene').classList.contains('on')){showSpot(aid,sid);return}
+  goScene(aid,null);setTimeout(function(){showSpot(aid,sid)},900)};
+window.CWLIST={refresh:function(){if($('drawer').classList.contains('on')&&cur)renderDrawer(cur)}};
+
 /* ---------- all spots drawer ---------- */
 var dcat='all',dsort='def';
 function openDrawer(id){var o=areaOf(id||cur);if(!o)return;dcat='all';renderDrawer(id||cur);$('drawer').classList.add('on')}
@@ -241,7 +257,7 @@ function renderDrawer(id){var o=areaOf(id),a=o.a,spots=a.spots||[];
   [].forEach.call($('dcats').querySelectorAll('button'),function(b){b.onclick=function(){var c=b.getAttribute('data-c');if(c==='__near'){dsort=dsort==='near'?'def':'near'}else dcat=c;renderDrawer(id)}});
   var list=spots.filter(function(s){return dcat==='all'||(s.catL||(s.more?'其他':'精选'))===dcat});
   if(dsort==='near')list=list.slice().sort(function(a,b){return (a.h?a.h.km:9999)-(b.h?b.h.km:9999)});
-  $('dlist').innerHTML=list.map(function(s){var v=s.v||{};return '<div class="ditem" data-s="'+s.id+'"><div class="dth">'+photo(s.id,s,true)+'</div><div class="dtx"><b>'+esc(s.name)+(s.approx?' <small class="ap">≈ 约</small>':'')+'</b><small>'+esc(v.ok?(v.h+' · '+v.t):'出发前查官方公众号')+'</small>'+(s.st||s.h?'<small class="hs">'+(s.st?'📍'+esc(s.st)+' ':'')+hshort(s)+'</small>':'')+(s.more&&!s.official?'<small class="vwarn">来源非官方，出发前查官方公众号</small>':'')+'</div></div>'}).join('');
+  $('dlist').innerHTML=list.map(function(s){var v=s.v||{};return '<div class="ditem" data-s="'+s.id+'"><div class="dth">'+photo(s.id,s,true)+(window.CWJ&&CWJ.badge?CWJ.badge(s.id):'')+'</div><div class="dtx"><b>'+esc(s.name)+(s.approx?' <small class="ap">≈ 约</small>':'')+'</b><small>'+esc(v.ok?(v.h+' · '+v.t):'出发前查官方公众号')+'</small>'+(s.st||s.h?'<small class="hs">'+(s.st?'📍'+esc(s.st)+' ':'')+hshort(s)+'</small>':'')+(s.more&&!s.official?'<small class="vwarn">来源非官方，出发前查官方公众号</small>':'')+'</div></div>'}).join('');
   [].forEach.call($('dlist').querySelectorAll('.ditem'),function(el){el.onclick=function(){var sid=el.getAttribute('data-s');$('drawer').classList.remove('on');if(window.CWMAP&&CWMAP.mode()==='list')CWMAP.setMode('map');if(cur!==id){goScene(id,null);setTimeout(function(){openGuide(sid)},1200)}else openGuide(sid)}});
 }
 $('allBtn').onclick=function(){openDrawer(cur)};
@@ -373,7 +389,7 @@ window.CWMAP=(function(){
   }
   function fit(b){var w=window.innerWidth;map.invalidateSize();map.fitBounds(b,{paddingTopLeft:[8,w<768?172:150],paddingBottomRight:[8,w<768?30:30],animate:false})}
   function visible(){return spots.filter(function(s){return !filter||s.st===filter})}
-  function pinIcon(s,sel){var c=catOf(s),col=COL[c]||'#9e1b2c';return L.divIcon({className:'pinw'+(sel?' sel':''),html:'<div class="pn" style="background:'+col+'"><i>'+(CATI[c]||'📍')+'</i>'+(window.CWJ&&CWJ.visited(s.id)?'<b class="vs">⭐</b>':'')+'</div>',iconSize:[44,44],iconAnchor:[22,22]})}
+  function pinIcon(s,sel){var c=catOf(s),col=COL[c]||'#9e1b2c';return L.divIcon({className:'pinw'+(sel?' sel':''),html:'<div class="pn" style="background:'+col+'"><i>'+(CATI[c]||'📍')+'</i>'+(window.CWJ&&CWJ.count&&CWJ.count(s.id)?'<b class="vs">👣<em>'+CWJ.count(s.id)+'</em></b>':'')+'</div>',iconSize:[44,44],iconAnchor:[22,22]})}
   function renderPins(){
     if(!map||!curId)return;gPins.clearLayers();var z=map.getZoom(),cell=54,groups={};
     visible().forEach(function(s){var p=map.project([s.lat,s.lng],z),k=Math.floor(p.x/cell)+'_'+Math.floor(p.y/cell);(groups[k]=groups[k]||[]).push(s)});
@@ -381,7 +397,7 @@ window.CWMAP=(function(){
       if(g.length===1||z>=map.getMaxZoom()-.1){g.forEach(function(s,i){var ll=L.latLng(s.lat,s.lng);if(g.length>1){var ang=i/g.length*6.283;var q=map.project(ll,z);q=q.add([Math.cos(ang)*20,Math.sin(ang)*20]);ll=map.unproject(q,z)}
         var m=L.marker(ll,{icon:pinIcon(s,s.id===selId),riseOnHover:true,zIndexOffset:s.id===selId?1000:0}).addTo(gPins);m.on('click',function(e){L.DomEvent.stopPropagation(e);select(s.id)})})}
       else{var la=0,ln=0;g.forEach(function(s){la+=s.lat;ln+=s.lng});la/=g.length;ln/=g.length;
-        var m=L.marker([la,ln],{icon:L.divIcon({className:'pinw',html:'<div class="pn cl">'+g.length+'</div>',iconSize:[44,44],iconAnchor:[22,22]}),zIndexOffset:500}).addTo(gPins);
+        var m=L.marker([la,ln],{icon:L.divIcon({className:'pinw',html:'<div class="pn cl">'+g.length+(window.CWJ&&CWJ.count&&g.some(function(s){return CWJ.count(s.id)>0})?'<b class="vs">👣</b>':'')+'</div>',iconSize:[44,44],iconAnchor:[22,22]}),zIndexOffset:500}).addTo(gPins);
         m.on('click',function(e){L.DomEvent.stopPropagation(e);var b=L.latLngBounds(g.map(function(s){return [s.lat,s.lng]}));map.fitBounds(b,{paddingTopLeft:[40,190],paddingBottomRight:[40,120],maxZoom:Math.min(map.getMaxZoom(),map.getZoom()+3)})})}
     });
   }
@@ -391,8 +407,8 @@ window.CWMAP=(function(){
       if(c){map.fitBounds(L.latLngBounds(visible().map(function(s){return [s.lat,s.lng]})),{paddingTopLeft:[50,200],paddingBottomRight:[50,150],maxZoom:14})}}
     else bar.classList.remove('on')}
   function card(s){var sd=s.st?'<span class="cst">📍 '+esc(s.st)+'街道</span>':'';var c=catOf(s);
-    return '<button class="pcx" id="pcx" aria-label="关闭">✕</button><div class="pcim">'+gal(s,false)+'</div><div class="pcbx"><h4>'+esc(s.name)+'</h4><div class="pcm">'+sd+'<span class="cst" style="border-color:'+(COL[c]||'#c9a45c')+'">'+(CATI[c]||'')+' '+esc(s.catL||CATN[c]||'')+'</span></div>'+
-      (hline(s)?'<div class="hline">'+hline(s)+'</div>':'')+vblock(s)+(pcredit(s.id)||'')+'<div class="phc">🏠 距离和时间是从家出发的路网估算，不含堵车，仅供参考</div>'+amap(s)+(window.CWJ?CWJ.section(s):'')+'<button class="mapbtn" id="pcgo">📜 看完整攻略</button></div>'}
+    return '<button class="pcx" id="pcx" aria-label="关闭">✕</button><div class="pcim">'+gal(s,false)+'</div><div class="pcbx"><h4>'+esc(s.name)+'</h4><div class="pcm">'+sd+'<span class="cst" style="border-color:'+(COL[c]||'#c9a45c')+'">'+(CATI[c]||'')+' '+esc(s.catL||CATN[c]||'')+'</span></div>'+(window.CWJ?CWJ.section(s):'')+
+      (hline(s)?'<div class="hline">'+hline(s)+'</div>':'')+vblock(s)+(pcredit(s.id)||'')+'<div class="phc">🏠 距离和时间是从家出发的路网估算，不含堵车，仅供参考</div>'+amap(s)+'<button class="mapbtn" id="pcgo">📜 看完整攻略</button></div>'}
   function select(id){var s=spots.filter(function(x){return x.id===id})[0];if(!s)return;selId=id;renderPins();var c=el('pcard');c.innerHTML=card(s);c.classList.add('on');c.scrollTop=0;el('scene').classList.add('pc');
     el('pcx').onclick=function(){closeCard()};el('pcgo').onclick=function(){openGuide(id)};
     var z=map.getZoom();map.panTo([s.lat,s.lng],{animate:true}); if(window.innerWidth<768){var off=Math.round(window.innerHeight*.18);setTimeout(function(){map.panBy([0,off],{animate:true})},260)}}

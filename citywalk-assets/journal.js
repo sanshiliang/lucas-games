@@ -28,20 +28,30 @@ function allEntries(){
   out.sort(function(a,b){return a.e.date<b.e.date?1:a.e.date>b.e.date?-1:(a.e.batch<b.e.batch?1:-1)});return out;
 }
 function visited(id){return entries(id).length>0}
-function thumbs(sid,e){return e.photos.map(function(p){return '<img class="jth" loading="lazy" decoding="async" src="'+fileUrl(sid,p.t||p.f)+'" data-full="'+fileUrl(sid,p.f)+'" alt="" onerror="this.style.visibility=\'hidden\'">'}).join('')}
+function count(id){var n=0;entries(id).forEach(function(e){n+=e.photos.length});return n}
+function badge(id){var n=count(id);return n?'<span class="fpb" title="Lucas 来过">👣 '+n+'</span>':''}
+function thumbs(sid,e){return e.photos.map(function(p){return '<img class="jth" onclick="" loading="lazy" decoding="async" src="'+fileUrl(sid,p.t||p.f)+'" data-full="'+fileUrl(sid,p.f)+'" alt="" onerror="this.style.visibility=\'hidden\'">'}).join('')}
 function entHtml(sid,e,withSpot){return '<div class="jent"><div class="jmeta">'+(withSpot?'<b>'+esc(NAME[sid]||sid)+'</b> · ':'')+fmtDate(e.date)+' · '+esc(e.uploader||'')+'拍</div>'+(e.note?'<div class="jnote">'+esc(e.note)+'</div>':'')+'<div class="jgrid">'+thumbs(sid,e)+'</div></div>'}
+function photoList(sid){
+  var out=[];entries(sid).forEach(function(e){e.photos.forEach(function(p){out.push({p:p,e:e})})});
+  return out;
+}
 function secInner(id){
-  var E=entries(id).filter(function(e){return !e.legacy});
-  if(!E.length&&!loggedIn())return '';
-  var h='<div class="jh">📔 我们的游记</div>';
-  E.forEach(function(e){h+=entHtml(id,e,false)});
-  if(loggedIn())h+='<button class="jup" data-sid="'+esc(id)+'">＋ 上传游记</button>';
+  var L=photoList(id);
+  var h='<div class="jh">👣 Lucas 来过'+(L.length?' <small>'+L.length+' 张照片</small>':'')+'</div>';
+  if(L.length){
+    h+='<div class="jfgrid">'+L.map(function(x){var p=x.p,e=x.e;return '<figure class="jfig"><img class="jth" onclick="" loading="lazy" decoding="async" src="'+fileUrl(id,p.t||p.f)+'" data-full="'+fileUrl(id,p.f)+'" data-cap="'+esc((NAME[id]||id)+' · '+fmtDate(e.date)+' · '+(e.uploader||'')+'拍')+'" alt="" onerror="this.style.visibility=\'hidden\'"><figcaption>'+fmtDate(e.date)+' · '+esc(e.uploader||'')+'</figcaption></figure>'}).join('')+'</div>';
+    var notes=[];entries(id).forEach(function(e){if(e.note)notes.push('<div class="jnote"><small>'+fmtDate(e.date)+' · '+esc(e.uploader||'')+'</small> '+esc(e.note)+'</div>')});
+    h+=notes.join('');
+  }else h+='<div class="jnone">Lucas 还没来过这里～<br>下次来玩，记得拍几张照片留下足迹！</div>';
+  h+='<button class="jup" data-sid="'+esc(id)+'">＋ 上传照片</button>';
   return h;
 }
 function section(s){return '<div class="jsec" data-sid="'+esc(s.id)+'">'+secInner(s.id)+'</div>'}
 function refreshAll(){
   var n=document.querySelectorAll('.jsec[data-sid]');for(var i=0;i<n.length;i++)n[i].innerHTML=secInner(n[i].getAttribute('data-sid'));
   try{window.CWMAP&&CWMAP.refresh&&CWMAP.refresh()}catch(e){}
+  try{window.CWLIST&&CWLIST.refresh&&CWLIST.refresh()}catch(e){}
   if($('jview')&&$('jview').classList.contains('on'))renderView();
   var b=$('jBtn');if(b)b.classList.toggle('has',allEntries().length>0);
 }
@@ -71,7 +81,7 @@ function loginUI(){
   var go=function(){
     var pw=$('jpw').value,w=document.querySelector('input[name=jwho]:checked').value,e=$('jerr');if(!pw){e.textContent='请输入密码';return}
     e.textContent='验证中…';$('jlgo').disabled=true;
-    decrypt(window.CWAUTH,pw).then(function(t){if(!/^(github_pat_|ghp_)/.test(t))throw 0;tok=t;who=w;ls('cwj_tok',t);ls('cwj_who',w);closeOv('jlogin');loadIndex();refreshAll();renderViewHead()}).catch(function(){e.textContent='密码不对，请再试一次';$('jlgo').disabled=false});
+    decrypt(window.CWAUTH,pw).then(function(t){if(!/^(github_pat_|ghp_)/.test(t))throw 0;tok=t;who=w;ls('cwj_tok',t);ls('cwj_who',w);closeOv('jlogin');loadIndex();refreshAll();renderViewHead();if(pendingUp){var ps=pendingUp;pendingUp=null;uploadUI(ps)}}).catch(function(){e.textContent='密码不对，请再试一次';$('jlgo').disabled=false});
   };
   $('jlgo').onclick=go;$('jpw').onkeydown=function(e){if(e.key==='Enter')go()};setTimeout(function(){$('jpw').focus()},100);
 }
@@ -79,11 +89,21 @@ function logout(){tok='';who='';ls('cwj_tok',null);ls('cwj_who',null);refreshAll
 /* ---------- 时间线页 ---------- */
 function viewHead(){return '<div class="jvh"><b>📔 Lucas 的游记</b><span class="jwr">'+(loggedIn()?'<small>'+esc(who)+'</small><button class="jlink" data-act="logout">退出</button>':(window.CWAUTH?'<button class="jlink" data-act="login">家长登录</button>':''))+'<button class="jx2" data-close="jview">✕</button></span></div>'}
 function renderViewHead(){var h=document.querySelector('#jview .jvh');if(h)h.outerHTML=viewHead()}
+function spotArea(sid){var hit=null;D.SZ.concat(D.OTHER).forEach(function(r){(r.spots||[]).forEach(function(s){if(s.id===sid)hit=r.id})});return hit}
 function renderView(){
-  var L=allEntries(),h=viewHead()+'<div class="jvb">';
+  var L=allEntries(),by={},order=[];
+  L.forEach(function(x){if(!by[x.spot]){by[x.spot]=[];order.push(x.spot)}by[x.spot].push(x.e)});
+  var h=viewHead()+'<div class="jvb">';
   if(!L.length)h+='<div class="jempty">还没有游记。<br>下次带 Lucas 出去玩，回来把照片传上来吧！</div>';
-  var lastD='';
-  L.forEach(function(x){if(x.e.date!==lastD){lastD=x.e.date;h+='<div class="jday">'+fmtDate(lastD)+'</div>'}h+=entHtml(x.spot,x.e,true)});
+  else h+='<div class="jvtip">点地点名称，去看这个地方的详情 👣</div>';
+  order.forEach(function(sid){
+    var E=by[sid],n=0;E.forEach(function(e){n+=e.photos.length});
+    var known=!!NAME[sid]&&!!spotArea(sid);
+    h+='<div class="jgrp" data-spot="'+esc(sid)+'">';
+    h+=known?'<button class="jgoh" data-goto="'+esc(sid)+'"><span class="jgn">👣 '+esc(NAME[sid])+'</span><span class="jgc">'+n+' 张 ›</span></button>':'<div class="jgoh plain"><span class="jgn">👣 '+esc(NAME[sid]||sid)+'</span><span class="jgc">'+n+' 张</span></div>';
+    E.forEach(function(e){h+=entHtml(sid,e,false)});
+    h+='</div>';
+  });
   h+='</div>';var o=$('jview');if(!o){o=document.createElement('div');o.id='jview';o.className='jov full';document.body.appendChild(o)}o.innerHTML=h;o.classList.add('on');
 }
 /* ---------- 图片处理 + 上传 ---------- */
@@ -115,8 +135,9 @@ async function put(path,b64c,msg){
 function pad(n){return (n<10?'0':'')+n}
 function stamp(d){return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'-'+pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds())}
 function rnd(){var a=new Uint8Array(3);crypto.getRandomValues(a);return Array.prototype.map.call(a,function(b){return (b<16?'0':'')+b.toString(16)}).join('')}
+var pendingUp=null;
 function uploadUI(sid){
-  if(!loggedIn())return;
+  if(!loggedIn()){pendingUp=sid;loginUI();return}
   var today=new Date(),td=today.getFullYear()+'-'+pad(today.getMonth()+1)+'-'+pad(today.getDate());
   var o=overlay('jupd','<div class="jbox"><button class="jx" data-close="jupd">✕</button><h3>上传游记</h3><p class="jp">'+esc(NAME[sid]||sid)+' · '+esc(who)+'</p><input id="jfile" type="file" accept="image/*,.heic,.heif" multiple><div class="jfc" id="jfc">还没选照片</div><label class="jl">日期 <input id="jdate" type="date" value="'+td+'"></label><textarea id="jnoteIn" rows="3" maxlength="300" placeholder="写几句：Lucas 今天最开心的是…"></textarea><div class="jprog" id="jprog"><i></i></div><div class="jerr" id="jerr2"></div><button class="jgo" id="jsend" disabled>上传</button></div>');
   var fi=$('jfile');
@@ -149,13 +170,14 @@ function toast(t){var d=document.createElement('div');d.className='jtoast';d.tex
 /* ---------- 事件 ---------- */
 document.addEventListener('click',function(e){
   var t=e.target;if(!t.closest)return;
-  var x=t.closest('[data-close]');if(x){closeOv(x.getAttribute('data-close'));return}
+  var x=t.closest('[data-close]');if(x){if(x.getAttribute('data-close')==='jlogin')pendingUp=null;closeOv(x.getAttribute('data-close'));return}
   var up=t.closest('.jup');if(up){uploadUI(up.getAttribute('data-sid'));return}
-  var th=t.closest('.jth');if(th){overlay('jlb','<img src="'+th.getAttribute('data-full')+'" alt=""><button class="jx" data-close="jlb">✕</button>');return}
+  var th=t.closest('.jth');if(th){overlay('jlb','<img src="'+th.getAttribute('data-full')+'" alt=""><button class="jx" data-close="jlb">✕</button>'+(th.getAttribute('data-cap')?'<div class="jlbc">'+esc(th.getAttribute('data-cap'))+'</div>':''));return}
+  var gt=t.closest('[data-goto]');if(gt){var gs=gt.getAttribute('data-goto');closeOv('jview');try{window.CWOPEN&&CWOPEN(gs)}catch(e){}return}
   var ac=t.closest('[data-act]');if(ac){var a=ac.getAttribute('data-act');if(a==='logout')logout();else if(a==='login')loginUI();return}
   if(t.closest('#jBtn')){renderView();return}
   if(t.closest('#jlb img'))closeOv('jlb');
 },false);
-window.CWJ={section:section,visited:visited,refresh:refreshAll,reload:loadIndex,login:loginUI,state:function(){return {loggedIn:loggedIn(),who:who,entries:allEntries().length}}};
+window.CWJ={section:section,visited:visited,count:count,badge:badge,refresh:refreshAll,reload:loadIndex,login:loginUI,state:function(){return {loggedIn:loggedIn(),who:who,entries:allEntries().length}}};
 loadIndex();setTimeout(refreshAll,50);
 })();
