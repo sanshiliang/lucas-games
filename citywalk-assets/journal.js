@@ -1,0 +1,161 @@
+/* Lucas 游记：家长从手机上传照片到 GitHub 仓库（journal/<spotId>/…），无服务器。 */
+(function(){
+'use strict';
+var CFG={repo:'sanshiliang/lucas-games',branch:'main',api:'https://api.github.com'};
+try{var ov=localStorage.getItem('cwj_dev');if(ov){var o=JSON.parse(ov);for(var k in o)CFG[k]=o[k]}}catch(e){}
+var D=window.CW,NAME={};
+D.SZ.concat(D.OTHER).forEach(function(r){r.spots.forEach(function(s){NAME[s.id]=s.name})});
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}return null}
+var idx={updated:'',spots:{}},local=[];try{local=JSON.parse(ls('cwj_local')||'[]')}catch(e){}
+var tok=ls('cwj_tok')||'',who=ls('cwj_who')||'';
+function loggedIn(){return !!tok}
+var BLOB={};
+function fileUrl(sid,f){if(BLOB[sid+'/'+f])return BLOB[sid+'/'+f];return 'journal/'+encodeURIComponent(sid)+'/'+encodeURIComponent(f)}
+function fmtDate(d){var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(d||'');return m?m[1]+'.'+m[2]+'.'+m[3]:esc(d||'')}
+/* ---------- 数据 ---------- */
+function entries(id){
+  var base=(idx.spots[id]||[]).slice(),have={};
+  base.forEach(function(e){e.photos.forEach(function(p){have[p.f]=1})});
+  local.forEach(function(e){if(e.spot!==id)return;var dup=e.photos.every(function(p){return have[p.f]});if(!dup)base.push(e)});
+  base.sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:(a.batch<b.batch?1:-1)});
+  return base;
+}
+function allEntries(){
+  var ids={};Object.keys(idx.spots).forEach(function(k){ids[k]=1});local.forEach(function(e){ids[e.spot]=1});
+  var out=[];Object.keys(ids).forEach(function(id){entries(id).forEach(function(e){out.push({spot:id,e:e})})});
+  out.sort(function(a,b){return a.e.date<b.e.date?1:a.e.date>b.e.date?-1:(a.e.batch<b.e.batch?1:-1)});return out;
+}
+function visited(id){return entries(id).length>0}
+function thumbs(sid,e){return e.photos.map(function(p){return '<img class="jth" loading="lazy" decoding="async" src="'+fileUrl(sid,p.t||p.f)+'" data-full="'+fileUrl(sid,p.f)+'" alt="" onerror="this.style.visibility=\'hidden\'">'}).join('')}
+function entHtml(sid,e,withSpot){return '<div class="jent"><div class="jmeta">'+(withSpot?'<b>'+esc(NAME[sid]||sid)+'</b> · ':'')+fmtDate(e.date)+' · '+esc(e.uploader||'')+'拍</div>'+(e.note?'<div class="jnote">'+esc(e.note)+'</div>':'')+'<div class="jgrid">'+thumbs(sid,e)+'</div></div>'}
+function secInner(id){
+  var E=entries(id).filter(function(e){return !e.legacy});
+  if(!E.length&&!loggedIn())return '';
+  var h='<div class="jh">📔 我们的游记</div>';
+  E.forEach(function(e){h+=entHtml(id,e,false)});
+  if(loggedIn())h+='<button class="jup" data-sid="'+esc(id)+'">＋ 上传游记</button>';
+  return h;
+}
+function section(s){return '<div class="jsec" data-sid="'+esc(s.id)+'">'+secInner(s.id)+'</div>'}
+function refreshAll(){
+  var n=document.querySelectorAll('.jsec[data-sid]');for(var i=0;i<n.length;i++)n[i].innerHTML=secInner(n[i].getAttribute('data-sid'));
+  try{window.CWMAP&&CWMAP.refresh&&CWMAP.refresh()}catch(e){}
+  if($('jview')&&$('jview').classList.contains('on'))renderView();
+  var b=$('jBtn');if(b)b.classList.toggle('has',allEntries().length>0);
+}
+/* ---------- 索引 ---------- */
+function loadIndex(){
+  var p=[fetch('journal/index.json?t='+Date.now()).then(function(r){return r.ok?r.json():null}).catch(function(){return null})];
+  if(tok)p.push(fetch(CFG.api+'/repos/'+CFG.repo+'/contents/journal/index.json?ref='+encodeURIComponent(CFG.branch),{headers:{'Authorization':'Bearer '+tok,'Accept':'application/vnd.github.raw+json','X-GitHub-Api-Version':'2022-11-28'}}).then(function(r){return r.ok?r.json():null}).catch(function(){return null}));
+  return Promise.all(p).then(function(rs){
+    rs.forEach(function(j){if(j&&j.spots&&(j.updated||'')>=(idx.updated||''))idx=j});
+    var have={};Object.keys(idx.spots).forEach(function(k){idx.spots[k].forEach(function(e){e.photos.forEach(function(p){have[p.f]=1})})});
+    local=local.filter(function(e){return !e.photos.every(function(p){return have[p.f]})});ls('cwj_local',JSON.stringify(local));
+    refreshAll();
+  });
+}
+/* ---------- 登录 ---------- */
+function b64(s){return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0)})}
+function decrypt(a,pw){
+  return crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']).then(function(km){
+    return crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(a.s),iterations:a.it,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt'])}).then(function(key){
+    return crypto.subtle.decrypt({name:'AES-GCM',iv:b64(a.iv)},key,b64(a.ct))}).then(function(pt){return new TextDecoder().decode(pt)});
+}
+function overlay(id,html){var o=$(id);if(!o){o=document.createElement('div');o.id=id;o.className='jov';document.body.appendChild(o)}o.innerHTML=html;o.classList.add('on');return o}
+function closeOv(id){var o=$(id);if(o)o.classList.remove('on')}
+function loginUI(){
+  if(!window.CWAUTH)return;
+  var o=overlay('jlogin','<div class="jbox"><button class="jx" data-close="jlogin">✕</button><h3>家长登录</h3><p class="jp">输入家庭密码后，这台手机就能上传游记照片。</p><div class="jwho"><label><input type="radio" name="jwho" value="妈妈" checked> 妈妈</label><label><input type="radio" name="jwho" value="爸爸"> 爸爸</label></div><input id="jpw" type="password" placeholder="家庭密码" autocomplete="current-password"><div class="jerr" id="jerr"></div><button class="jgo" id="jlgo">登录</button></div>');
+  var go=function(){
+    var pw=$('jpw').value,w=document.querySelector('input[name=jwho]:checked').value,e=$('jerr');if(!pw){e.textContent='请输入密码';return}
+    e.textContent='验证中…';$('jlgo').disabled=true;
+    decrypt(window.CWAUTH,pw).then(function(t){if(!/^(github_pat_|ghp_)/.test(t))throw 0;tok=t;who=w;ls('cwj_tok',t);ls('cwj_who',w);closeOv('jlogin');loadIndex();refreshAll();renderViewHead()}).catch(function(){e.textContent='密码不对，请再试一次';$('jlgo').disabled=false});
+  };
+  $('jlgo').onclick=go;$('jpw').onkeydown=function(e){if(e.key==='Enter')go()};setTimeout(function(){$('jpw').focus()},100);
+}
+function logout(){tok='';who='';ls('cwj_tok',null);ls('cwj_who',null);refreshAll();renderViewHead()}
+/* ---------- 时间线页 ---------- */
+function viewHead(){return '<div class="jvh"><b>📔 Lucas 的游记</b><span class="jwr">'+(loggedIn()?'<small>'+esc(who)+'</small><button class="jlink" data-act="logout">退出</button>':(window.CWAUTH?'<button class="jlink" data-act="login">家长登录</button>':''))+'<button class="jx2" data-close="jview">✕</button></span></div>'}
+function renderViewHead(){var h=document.querySelector('#jview .jvh');if(h)h.outerHTML=viewHead()}
+function renderView(){
+  var L=allEntries(),h=viewHead()+'<div class="jvb">';
+  if(!L.length)h+='<div class="jempty">还没有游记。<br>下次带 Lucas 出去玩，回来把照片传上来吧！</div>';
+  var lastD='';
+  L.forEach(function(x){if(x.e.date!==lastD){lastD=x.e.date;h+='<div class="jday">'+fmtDate(lastD)+'</div>'}h+=entHtml(x.spot,x.e,true)});
+  h+='</div>';var o=$('jview');if(!o){o=document.createElement('div');o.id='jview';o.className='jov full';document.body.appendChild(o)}o.innerHTML=h;o.classList.add('on');
+}
+/* ---------- 图片处理 + 上传 ---------- */
+var WEBP=(function(){try{return document.createElement('canvas').toDataURL('image/webp').indexOf('data:image/webp')===0}catch(e){return false}})();
+function loadImg(f){return createImageBitmap(f).catch(function(){return new Promise(function(ok,no){var i=new Image(),u=URL.createObjectURL(f);i.onload=function(){ok(i)};i.onerror=function(){no(new Error('读不了这张照片：'+f.name))};i.src=u})})}
+function toBlob(c,t,q){return new Promise(function(ok){c.toBlob(ok,t,q)})}
+async function shrink(img,max,limit,q0){
+  var w=img.width||img.naturalWidth,h=img.height||img.naturalHeight,sc=Math.min(1,max/Math.max(w,h)),cw=Math.round(w*sc),ch=Math.round(h*sc),type=WEBP?'image/webp':'image/jpeg',blob;
+  for(var round=0;round<4;round++){
+    var c=document.createElement('canvas');c.width=cw;c.height=ch;var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cw,ch);x.drawImage(img,0,0,cw,ch); // 重绘到画布会去掉 EXIF/GPS
+    for(var q=q0;q>=.5;q-=.08){blob=await toBlob(c,type,q);if(blob&&blob.size<=limit)return {blob:blob,w:cw,h:ch,ext:type==='image/webp'?'webp':'jpg'}}
+    cw=Math.round(cw*.8);ch=Math.round(ch*.8);
+  }
+  return {blob:blob,w:cw,h:ch,ext:type==='image/webp'?'webp':'jpg'};
+}
+function toB64(blob){return new Promise(function(ok,no){var r=new FileReader();r.onload=function(){ok(String(r.result).split(',')[1])};r.onerror=no;r.readAsDataURL(blob)})}
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+async function put(path,b64c,msg){
+  var url=CFG.api+'/repos/'+CFG.repo+'/contents/'+path.split('/').map(encodeURIComponent).join('/'),err;
+  for(var a=0;a<4;a++){
+    var r;try{r=await fetch(url,{method:'PUT',headers:{'Authorization':'Bearer '+tok,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','Content-Type':'application/json'},body:JSON.stringify({message:msg,content:b64c,branch:CFG.branch})})}catch(e){err=new Error('网络不通，请检查网络后重试');await sleep(800*(a+1));continue}
+    if(r.ok)return r.json();
+    if(r.status===401||r.status===403){if(r.status===401){tok='';ls('cwj_tok',null)}throw new Error('权限不够或登录过期（'+r.status+'），请退出后重新登录')}
+    if(r.status===409||r.status===422||r.status>=500){err=new Error('服务器忙（'+r.status+'）');await sleep(900*(a+1)+Math.random()*600);continue}
+    throw new Error('上传失败（'+r.status+'）');
+  }
+  throw err||new Error('上传失败');
+}
+function pad(n){return (n<10?'0':'')+n}
+function stamp(d){return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'-'+pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds())}
+function rnd(){var a=new Uint8Array(3);crypto.getRandomValues(a);return Array.prototype.map.call(a,function(b){return (b<16?'0':'')+b.toString(16)}).join('')}
+function uploadUI(sid){
+  if(!loggedIn())return;
+  var today=new Date(),td=today.getFullYear()+'-'+pad(today.getMonth()+1)+'-'+pad(today.getDate());
+  var o=overlay('jupd','<div class="jbox"><button class="jx" data-close="jupd">✕</button><h3>上传游记</h3><p class="jp">'+esc(NAME[sid]||sid)+' · '+esc(who)+'</p><input id="jfile" type="file" accept="image/*,.heic,.heif" multiple><div class="jfc" id="jfc">还没选照片</div><label class="jl">日期 <input id="jdate" type="date" value="'+td+'"></label><textarea id="jnoteIn" rows="3" maxlength="300" placeholder="写几句：Lucas 今天最开心的是…"></textarea><div class="jprog" id="jprog"><i></i></div><div class="jerr" id="jerr2"></div><button class="jgo" id="jsend" disabled>上传</button></div>');
+  var fi=$('jfile');
+  fi.onchange=function(){var n=fi.files.length;$('jfc').textContent=n?'已选 '+n+' 张':'还没选照片';$('jsend').disabled=!n};
+  $('jsend').onclick=async function(){
+    var files=Array.prototype.slice.call(fi.files);if(!files.length)return;var btn=$('jsend'),er=$('jerr2'),bar=$('jprog');
+    btn.disabled=true;er.textContent='';bar.classList.add('on');var date=$('jdate').value||td,note=$('jnoteIn').value.trim();
+    var total=files.length*3,done=0,step=function(){done++;bar.firstChild.style.width=Math.round(done/total*100)+'%'};
+    var ts=stamp(new Date()),batch=ts+'-'+who+'-'+rnd(),made=[],fail=0,lastErr='';
+    for(var i=0;i<files.length;i++){
+      btn.textContent='上传中 '+(i+1)+'/'+files.length;
+      try{
+        var img=await loadImg(files[i]);
+        var big=await shrink(img,1600,300*1024,.82),th=await shrink(img,480,40*1024,.72);
+        var stem=ts+'-'+who+'-'+rnd(),base='journal/'+sid+'/'+stem;
+        await put(base+'.'+big.ext,await toB64(big.blob),'游记照片 '+sid);step();
+        await put(base+'-t.'+th.ext,await toB64(th.blob),'游记缩略图 '+sid);step();
+        var meta={spotId:sid,date:date,uploader:who,note:note,w:big.w,h:big.h,batch:batch,photo:stem+'.'+big.ext,thumb:stem+'-t.'+th.ext};
+        await put(base+'.json',btoa(unescape(encodeURIComponent(JSON.stringify(meta,null,1)))),'游记记录 '+sid);step();
+        BLOB[sid+'/'+meta.photo]=URL.createObjectURL(big.blob);BLOB[sid+'/'+meta.thumb]=URL.createObjectURL(th.blob);made.push({f:meta.photo,t:meta.thumb,w:big.w,h:big.h});
+      }catch(e){fail++;lastErr=e.message||String(e);done=(i+1)*3;bar.firstChild.style.width=Math.round(done/total*100)+'%'}
+      if(img&&img.close)try{img.close()}catch(e){}
+    }
+    if(made.length){local.push({spot:sid,batch:batch,date:date,uploader:who,note:note,photos:made});ls('cwj_local',JSON.stringify(local));refreshAll();setTimeout(loadIndex,25000);setTimeout(loadIndex,70000)}
+    if(fail){er.textContent=(made.length?'成功 '+made.length+' 张，':'')+fail+' 张失败：'+lastErr;btn.disabled=false;btn.textContent='重试剩下的（请重新选择）'}
+    else{closeOv('jupd');toast('已上传 '+made.length+' 张，约 1 分钟后其他设备可见')}
+  };
+}
+function toast(t){var d=document.createElement('div');d.className='jtoast';d.textContent=t;document.body.appendChild(d);setTimeout(function(){d.remove()},3800)}
+/* ---------- 事件 ---------- */
+document.addEventListener('click',function(e){
+  var t=e.target;if(!t.closest)return;
+  var x=t.closest('[data-close]');if(x){closeOv(x.getAttribute('data-close'));return}
+  var up=t.closest('.jup');if(up){uploadUI(up.getAttribute('data-sid'));return}
+  var th=t.closest('.jth');if(th){overlay('jlb','<img src="'+th.getAttribute('data-full')+'" alt=""><button class="jx" data-close="jlb">✕</button>');return}
+  var ac=t.closest('[data-act]');if(ac){var a=ac.getAttribute('data-act');if(a==='logout')logout();else if(a==='login')loginUI();return}
+  if(t.closest('#jBtn')){renderView();return}
+  if(t.closest('#jlb img'))closeOv('jlb');
+},false);
+window.CWJ={section:section,visited:visited,refresh:refreshAll,reload:loadIndex,login:loginUI,state:function(){return {loggedIn:loggedIn(),who:who,entries:allEntries().length}}};
+loadIndex();setTimeout(refreshAll,50);
+})();

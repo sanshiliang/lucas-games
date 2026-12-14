@@ -329,3 +329,23 @@ body.gopen #scene .sdock{opacity:0}
 .gcnt{position:absolute;right:8px;bottom:6px;background:rgba(0,0,0,.45);color:#fff;font-size:11px;padding:2px 8px;border-radius:10px;pointer-events:none}
 .pcim .simtag{left:8px!important;right:auto!important}
 .amrow{display:flex;flex-wrap:wrap;gap:0 8px}.amapbtn.nav{background:#17895b}
+
+#jBtn{font-style:normal;position:relative}#jBtn.has::after{content:"";position:absolute;top:6px;right:6px;width:10px;height:10px;border-radius:50%;background:#c33;border:2px solid #fff}
+.pn{position:relative}.pn .vs{position:absolute;top:-9px;right:-9px;font-size:15px;line-height:1;font-style:normal;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+.jsec{margin:10px 0 4px}.jh{font-family:var(--serif);font-size:15px;color:var(--crimson);margin:8px 0 4px;letter-spacing:.06em}
+.jent{background:#fff8e8;border:1px solid #e7cf93;border-radius:12px;padding:8px 10px;margin:6px 0}.jmeta{font-size:12px;color:#7a5c3a}.jmeta b{color:#3a2a1a;font-size:14px}.jnote{font-size:14px;margin:4px 0;color:#3a2a1a;white-space:pre-wrap}
+.jgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:6px}.jth{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:8px;background:#e9dcc3;display:block;cursor:pointer}
+.jup{min-height:44px;padding:0 16px;border-radius:12px;border:1.5px dashed var(--crimson);background:#fff;color:var(--crimson);font-family:var(--serif);font-size:15px;margin:6px 0}
+.jov{position:fixed;inset:0;z-index:9999;background:rgba(30,18,10,.55);display:none;align-items:center;justify-content:center;padding:16px}.jov.on{display:flex}
+.jov.full{background:#fbf5e8;align-items:stretch;justify-content:flex-start;flex-direction:column;padding:0}
+.jbox{position:relative;background:#fbf5e8;border:1.5px solid #e7cf93;border-radius:18px;padding:20px 18px 18px;width:min(420px,100%);max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:10px;font-family:var(--serif)}
+.jbox h3{margin:0;font-size:20px}.jp{margin:0;font-size:14px;color:#7a5c3a}.jbox input[type=password],.jbox input[type=date],.jbox textarea{font:inherit;font-size:16px;padding:10px;border:1px solid #c9a45c;border-radius:10px;background:#fff;width:100%;box-sizing:border-box}
+.jwho{display:flex;gap:18px;font-size:17px}.jfc{font-size:14px;color:#7a5c3a}.jl{font-size:14px}.jx{position:absolute;top:8px;right:8px;width:40px;height:40px;border-radius:20px;border:1px solid #e7cf93;background:#fff;font-size:18px}
+.jgo{min-height:48px;border-radius:12px;border:0;background:var(--crimson);color:#fff;font-size:17px;font-family:var(--serif)}.jgo:disabled{opacity:.5}.jerr{color:#b00;font-size:13px;min-height:16px}
+.jprog{height:8px;background:#eadbb8;border-radius:4px;overflow:hidden;display:none}.jprog.on{display:block}.jprog i{display:block;height:100%;width:0;background:var(--crimson);transition:width .2s}
+.jvh{display:flex;align-items:center;justify-content:space-between;padding:calc(12px + env(safe-area-inset-top)) 14px 10px;border-bottom:1px solid #e7cf93;font-family:var(--serif);font-size:20px;background:#fbf5e8;flex:none}.jwr{display:flex;align-items:center;gap:10px}.jwr small{color:#7a5c3a;font-size:13px}
+.jlink{background:none;border:0;color:var(--crimson);font-size:14px;text-decoration:underline;min-height:40px;font-family:var(--serif)}.jx2{width:40px;height:40px;border-radius:20px;border:1px solid #e7cf93;background:#fff;font-size:18px}
+.jvb{overflow:auto;padding:8px 14px calc(24px + env(safe-area-inset-bottom));flex:1;-webkit-overflow-scrolling:touch;max-width:760px;width:100%;box-sizing:border-box;margin:0 auto}.jday{font-family:var(--serif);font-size:17px;color:var(--crimson);margin:14px 0 2px;border-left:4px solid var(--crimson);padding-left:8px}
+.jempty{text-align:center;color:#7a5c3a;margin:60px 0;line-height:1.9;font-family:var(--serif)}
+#jlb{background:rgba(0,0,0,.88)}#jlb img{max-width:100%;max-height:100%;object-fit:contain}#jlb .jx{top:calc(10px + env(safe-area-inset-top))}
+.jtoast{position:fixed;left:50%;bottom:calc(30px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2a1a12;color:#fff;padding:10px 16px;border-radius:20px;z-index:10000;font-size:14px;max-width:86%}

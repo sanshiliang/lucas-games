@@ -1,0 +1,26 @@
+name: journal-index
+on:
+  push:
+    branches: [main]
+    paths: ['journal/**', '!journal/index.json']
+permissions:
+  contents: write
+concurrency:
+  group: journal-index
+  cancel-in-progress: false
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: node journal-tools/build-index.mjs journal
+      - name: commit index
+        run: |
+          git config user.name "journal-bot"; git config user.email "journal-bot@users.noreply.github.com"
+          git add journal/index.json
+          git diff --cached --quiet && exit 0
+          git commit -m "journal: update index [skip ci]"
+          for i in 1 2 3 4 5; do git pull --rebase -q && git push && exit 0; sleep $((i*3)); done
+          exit 1

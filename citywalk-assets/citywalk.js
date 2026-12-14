@@ -4,7 +4,7 @@ var D=window.CW, IMG={}; D.IMG.forEach(function(k){IMG[k]=1});
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 var isWide=function(){return window.innerWidth>=768};
-var V='?v=7';
+var V='?v=8';
 var SZ={};D.SZ.forEach(function(a){SZ[a.id]=a});
 var REG={};D.OTHER.forEach(function(r){REG[r.id]=r});
 function areaOf(id){return SZ[id]?{kind:'sz',a:SZ[id]}:(REG[id]?{kind:'reg',a:REG[id]}:null)}
@@ -202,7 +202,7 @@ function renderGuide(id){
   h+='<div class="sec"><h3>每个地方怎么玩 <small>'+spots.length+' 处</small></h3><button class="mapbtn allbtn2" id="allBtn2">📍 全部景点列表（可按类别筛选）</button>';
   spots.forEach(function(s){
     var tg=(s.tags||[]).map(function(t){return '<span>'+esc(t)+'</span>'}).join('');
-    h+='<div class="spot" id="sp-'+s.id+'"><div class="im">'+photo(s.id,s,true)+'<div class="tg">'+tg+'</div></div>'+pcredit(s.id)+'<div class="bx"><h4>'+esc(s.name)+(s.more?' <span class="nb">新</span>':'')+'</h4>'+((s.st||s.h)?'<div class="hline">'+(s.st?'📍 '+esc(s.st)+'街道':'')+(s.st&&s.h?'<br>':'')+(s.h?hline(s):'')+'</div>':'')+'<div class="arow">'+amap(s)+'</div>'+(s.more?'<div class="sbadges">'+(s.catL?'<span>'+(CATI[s.cat]||'')+' '+esc(s.catL)+'</span>':'')+(s.indoor?'<span>🏠 室内</span>':'')+(s.age?'<span>👶 '+esc(s.age)+'</span>':'')+(s.approx?'<span class="ap">≈ 位置为约</span>':'')+'</div>':'')+
+    h+='<div class="spot" id="sp-'+s.id+'"><div class="im">'+photo(s.id,s,true)+'<div class="tg">'+tg+'</div></div>'+pcredit(s.id)+'<div class="bx"><h4>'+esc(s.name)+(s.more?' <span class="nb">新</span>':'')+'</h4>'+((s.st||s.h)?'<div class="hline">'+(s.st?'📍 '+esc(s.st)+'街道':'')+(s.st&&s.h?'<br>':'')+(s.h?hline(s):'')+'</div>':'')+'<div class="arow">'+amap(s)+'</div>'+(window.CWJ?CWJ.section(s):'')+(s.more?'<div class="sbadges">'+(s.catL?'<span>'+(CATI[s.cat]||'')+' '+esc(s.catL)+'</span>':'')+(s.indoor?'<span>🏠 室内</span>':'')+(s.age?'<span>👶 '+esc(s.age)+'</span>':'')+(s.approx?'<span class="ap">≈ 位置为约</span>':'')+'</div>':'')+
       '<div class="row"><span class="k">怎么玩</span><span>'+esc(s.play)+'</span></div>'+
       vblock(s)+
       (s.mission?'<div class="mribbon"><b>战队任务</b>　'+esc(s.mission)+'</div>':'')+
@@ -373,7 +373,7 @@ window.CWMAP=(function(){
   }
   function fit(b){var w=window.innerWidth;map.invalidateSize();map.fitBounds(b,{paddingTopLeft:[8,w<768?172:150],paddingBottomRight:[8,w<768?30:30],animate:false})}
   function visible(){return spots.filter(function(s){return !filter||s.st===filter})}
-  function pinIcon(s,sel){var c=catOf(s),col=COL[c]||'#9e1b2c';return L.divIcon({className:'pinw'+(sel?' sel':''),html:'<div class="pn" style="background:'+col+'"><i>'+(CATI[c]||'📍')+'</i></div>',iconSize:[44,44],iconAnchor:[22,22]})}
+  function pinIcon(s,sel){var c=catOf(s),col=COL[c]||'#9e1b2c';return L.divIcon({className:'pinw'+(sel?' sel':''),html:'<div class="pn" style="background:'+col+'"><i>'+(CATI[c]||'📍')+'</i>'+(window.CWJ&&CWJ.visited(s.id)?'<b class="vs">⭐</b>':'')+'</div>',iconSize:[44,44],iconAnchor:[22,22]})}
   function renderPins(){
     if(!map||!curId)return;gPins.clearLayers();var z=map.getZoom(),cell=54,groups={};
     visible().forEach(function(s){var p=map.project([s.lat,s.lng],z),k=Math.floor(p.x/cell)+'_'+Math.floor(p.y/cell);(groups[k]=groups[k]||[]).push(s)});
@@ -392,7 +392,7 @@ window.CWMAP=(function(){
     else bar.classList.remove('on')}
   function card(s){var sd=s.st?'<span class="cst">📍 '+esc(s.st)+'街道</span>':'';var c=catOf(s);
     return '<button class="pcx" id="pcx" aria-label="关闭">✕</button><div class="pcim">'+gal(s,false)+'</div><div class="pcbx"><h4>'+esc(s.name)+'</h4><div class="pcm">'+sd+'<span class="cst" style="border-color:'+(COL[c]||'#c9a45c')+'">'+(CATI[c]||'')+' '+esc(s.catL||CATN[c]||'')+'</span></div>'+
-      (hline(s)?'<div class="hline">'+hline(s)+'</div>':'')+vblock(s)+(pcredit(s.id)||'')+'<div class="phc">🏠 距离和时间是从家出发的路网估算，不含堵车，仅供参考</div>'+amap(s)+'<button class="mapbtn" id="pcgo">📜 看完整攻略</button></div>'}
+      (hline(s)?'<div class="hline">'+hline(s)+'</div>':'')+vblock(s)+(pcredit(s.id)||'')+'<div class="phc">🏠 距离和时间是从家出发的路网估算，不含堵车，仅供参考</div>'+amap(s)+(window.CWJ?CWJ.section(s):'')+'<button class="mapbtn" id="pcgo">📜 看完整攻略</button></div>'}
   function select(id){var s=spots.filter(function(x){return x.id===id})[0];if(!s)return;selId=id;renderPins();var c=el('pcard');c.innerHTML=card(s);c.classList.add('on');c.scrollTop=0;el('scene').classList.add('pc');
     el('pcx').onclick=function(){closeCard()};el('pcgo').onclick=function(){openGuide(id)};
     var z=map.getZoom();map.panTo([s.lat,s.lng],{animate:true}); if(window.innerWidth<768){var off=Math.round(window.innerHeight*.18);setTimeout(function(){map.panBy([0,off],{animate:true})},260)}}
@@ -414,7 +414,7 @@ window.CWMAP=(function(){
     [].forEach.call(el('mtog').querySelectorAll('button[data-m]'),function(b){b.onclick=function(){setMode(b.getAttribute('data-m'))}});
   }
   document.addEventListener('DOMContentLoaded',bind);if(document.readyState!=='loading')bind();
-  return {enter:enter,setMode:setMode,select:select,mode:function(){return mode},dbg:function(){return {map:map,filter:filter}}};
+  return {enter:enter,setMode:setMode,select:select,refresh:function(){renderPins()},mode:function(){return mode},dbg:function(){return {map:map,filter:filter}}};
 })();
 
 /* ---------- init ---------- */
