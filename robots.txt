@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /lucas-games/citywalk.html
+Disallow: /lucas-games/citywalk-assets/
+Disallow: /citywalk.html
+Disallow: /citywalk-assets/

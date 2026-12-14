@@ -321,3 +321,10 @@ body.gopen #scene .sdock{opacity:0}
 
 #scene.pc .sdock{opacity:0;pointer-events:none}
 .pcim .simtag{left:8px;right:auto}
+
+.amapbtn{display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:0 14px;margin:6px 8px 4px 0;border-radius:12px;background:#2a6fd6;color:#fff!important;text-decoration:none;font-size:14px;font-family:var(--serif);letter-spacing:.04em}.amapbtn .rt{background:rgba(255,255,255,.22);border-radius:8px;padding:1px 6px}
+.arow{padding:0 0 2px}
+.gal{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none}.gal::-webkit-scrollbar{display:none}
+.gal .gi{flex:0 0 100%;height:100%;scroll-snap-align:center;position:relative}.gal .gi img{width:100%;height:100%;object-fit:cover;display:block}
+.gcnt{position:absolute;right:8px;bottom:6px;background:rgba(0,0,0,.45);color:#fff;font-size:11px;padding:2px 8px;border-radius:10px;pointer-events:none}
+.pcim .simtag{left:8px!important;right:auto!important}
