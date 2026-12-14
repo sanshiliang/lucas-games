@@ -387,3 +387,22 @@ button.lgh.lgo small{color:#8a6a3a}
 .jnav.jpv{left:8px}.jnav.jnx{right:8px}
 .jnav:active{background:rgba(0,0,0,.6)}
 #jlb{z-index:10001}
+/* v11: 超过 9 张折叠成合集 + 日期分组 */
+.jdchips{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 6px}
+.jdchip{font-size:11.5px;color:#7a5c3a;background:#fffdf7;border:1px solid #e7cf93;border-radius:999px;padding:1px 8px;line-height:1.5;white-space:nowrap}
+.jdsub{font-family:var(--serif);font-size:13px;color:#6b4a2f;margin:8px 2px 4px;letter-spacing:.03em}
+.jdsub small{color:#8a6a3a;font-size:11.5px;margin-left:3px}
+.jsec .jdsub:first-of-type{margin-top:2px}
+.jfig.jmore{position:relative;cursor:pointer;padding:3px}
+.jfig.jmore img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:6px;filter:brightness(.55)}
+.jfig.jmore .jplus{position:absolute;left:3px;right:3px;top:3px;bottom:22px;display:flex;align-items:center;justify-content:center;color:#fff;font-family:var(--serif);font-size:30px;letter-spacing:.02em;text-shadow:0 2px 6px rgba(0,0,0,.6);pointer-events:none}
+.jfig.jmore figcaption{color:var(--crimson)}
+.jfold{float:right;border:1px solid var(--crimson);background:#fffdf7;color:var(--crimson);border-radius:999px;font-family:var(--serif);font-size:12.5px;padding:2px 10px;min-height:28px;cursor:pointer;letter-spacing:0}
+.jfoldb{float:none;display:block;margin:8px auto 2px}
+.jsec .jh{overflow:hidden}
+.jflat .jdchips{margin-top:0}
+.jgridf{margin-top:4px}
+.jmoreg{position:relative;cursor:pointer;border-radius:8px;overflow:hidden;aspect-ratio:1/1;background:#e9dcc3}
+.jmoreg img{width:100%;height:100%;object-fit:cover;display:block;filter:brightness(.55)}
+.jmoreg .jplus{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-family:var(--serif);font-size:30px;text-shadow:0 2px 6px rgba(0,0,0,.6);pointer-events:none}
+.jgnote{margin:6px 2px 0}

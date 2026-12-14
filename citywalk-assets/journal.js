@@ -36,13 +36,28 @@ function photoList(sid){
   var out=[];entries(sid).forEach(function(e){e.photos.forEach(function(p){out.push({p:p,e:e})})});
   return out;
 }
+var expanded={};
+var CAP=9;
+function dateGroups(L){var g=[],m={};L.forEach(function(x){var d=x.e.date||'';if(!m[d]){m[d]={date:d,items:[]};g.push(m[d])}m[d].items.push(x)});return g}
+function figHtml(id,x,more){
+  var p=x.p,e=x.e;
+  var img='<img class="jth" onclick="" loading="lazy" decoding="async" src="'+fileUrl(id,p.t||p.f)+'" data-full="'+fileUrl(id,p.f)+'" data-sid="'+esc(id)+'" data-k="'+esc(p.f)+'" data-cap="'+esc((NAME[id]||id)+' · '+fmtDate(e.date)+' · '+(e.uploader||'')+'拍')+'" alt="" onerror="this.style.visibility=\'hidden\'">';
+  if(more)return '<figure class="jfig jmore" data-more="'+esc(id)+'" onclick=""><img loading="lazy" decoding="async" src="'+fileUrl(id,p.t||p.f)+'" alt="" onerror="this.style.visibility=\'hidden\'"><span class="jplus">+'+more+'</span><figcaption>查看全部</figcaption></figure>';
+  return '<figure class="jfig">'+img+'<figcaption>'+fmtDate(e.date)+' · '+esc(e.uploader||'')+'</figcaption></figure>';
+}
+function chipsHtml(L){return '<div class="jdchips">'+dateGroups(L).map(function(g){return '<span class="jdchip">'+fmtDate(g.date)+' · '+g.items.length+' 张</span>'}).join('')+'</div>'}
+function groupedHtml(id,L){return dateGroups(L).map(function(g){var up={};g.items.forEach(function(x){if(x.e.uploader)up[x.e.uploader]=1});return '<div class="jdsub">'+fmtDate(g.date)+' · '+g.items.length+' 张'+(Object.keys(up).length?' <small>'+esc(Object.keys(up).join('、'))+'拍</small>':'')+'</div><div class="jfgrid">'+g.items.map(function(x){return figHtml(id,x,0)}).join('')+'</div>'}).join('')}
 function secInner(id){
-  var L=photoList(id);
-  var h='<div class="jh">👣 Lucas 来过'+(L.length?' <small>'+L.length+' 张照片</small>':'')+'</div>';
-  if(L.length){
-    h+='<div class="jfgrid">'+L.map(function(x){var p=x.p,e=x.e;return '<figure class="jfig"><img class="jth" onclick="" loading="lazy" decoding="async" src="'+fileUrl(id,p.t||p.f)+'" data-full="'+fileUrl(id,p.f)+'" data-sid="'+esc(id)+'" data-k="'+esc(p.f)+'" data-cap="'+esc((NAME[id]||id)+' · '+fmtDate(e.date)+' · '+(e.uploader||'')+'拍')+'" alt="" onerror="this.style.visibility=\'hidden\'"><figcaption>'+fmtDate(e.date)+' · '+esc(e.uploader||'')+'</figcaption></figure>'}).join('')+'</div>';
+  var L=photoList(id),n=L.length,fold=n>CAP&&!expanded[id];
+  var h='<div class="jh">👣 Lucas 来过'+(n?' <small>'+n+' 张照片</small>':'')+(n>CAP&&expanded[id]?'<button class="jfold" data-fold="'+esc(id)+'">收起 ▴</button>':'')+'</div>';
+  if(n){
+    if(fold)h+=chipsHtml(L);
+    if(fold){
+      h+='<div class="jfgrid">'+L.slice(0,CAP-1).map(function(x){return figHtml(id,x,0)}).join('')+figHtml(id,L[CAP-1],n-CAP)+'</div>';
+    }else h+=groupedHtml(id,L);
+    if(n>CAP&&expanded[id])h+='<button class="jfold jfoldb" data-fold="'+esc(id)+'">收起 ▴</button>';
     var notes=[];entries(id).forEach(function(e){if(e.note)notes.push('<div class="jnote"><small>'+fmtDate(e.date)+' · '+esc(e.uploader||'')+'</small> '+esc(e.note)+'</div>')});
-    h+=notes.join('');
+    if(!fold)h+=notes.join('');
   }else h+='<div class="jnone">Lucas 还没来过这里～<br>下次来玩，记得拍几张照片留下足迹！</div>';
   h+='<button class="jup" data-sid="'+esc(id)+'">＋ 上传照片</button>';
   return h;
@@ -101,7 +116,15 @@ function renderView(){
     var known=!!NAME[sid]&&!!spotArea(sid);
     h+='<div class="jgrp" data-spot="'+esc(sid)+'">';
     h+=known?'<button class="jgoh" data-goto="'+esc(sid)+'"><span class="jgn">👣 '+esc(NAME[sid])+'</span><span class="jgc">'+n+' 张 ›</span></button>':'<div class="jgoh plain"><span class="jgn">👣 '+esc(NAME[sid]||sid)+'</span><span class="jgc">'+n+' 张</span></div>';
-    E.forEach(function(e){h+=entHtml(sid,e,false)});
+    var PL=[];E.forEach(function(e){(e.photos||[]).forEach(function(p){PL.push({p:p,e:e})})});
+    var dg=dateGroups(PL);
+    if(PL.length>CAP){
+      h+='<div class="jent jflat">'+chipsHtml(PL)+'<div class="jgrid jgridf">'+PL.slice(0,CAP-1).map(function(x){return '<img class="jth" onclick="" loading="lazy" decoding="async" src="'+fileUrl(sid,x.p.t||x.p.f)+'" data-full="'+fileUrl(sid,x.p.f)+'" data-sid="'+esc(sid)+'" data-k="'+esc(x.p.f)+'" alt="" onerror="this.style.visibility=\'hidden\'">'}).join('')+
+        '<div class="jmore jmoreg" '+(known?'data-goto="'+esc(sid)+'"':'data-expand="'+esc(sid)+'"')+' onclick=""><img loading="lazy" decoding="async" src="'+fileUrl(sid,PL[CAP-1].p.t||PL[CAP-1].p.f)+'" alt=""><span class="jplus">+'+(PL.length-CAP)+'</span></div></div></div>';
+    }else if(dg.length>1){
+      h+='<div class="jent jflat">'+chipsHtml(PL)+'<div class="jgrid jgridf">'+PL.map(function(x){return '<img class="jth" onclick="" loading="lazy" decoding="async" src="'+fileUrl(sid,x.p.t||x.p.f)+'" data-full="'+fileUrl(sid,x.p.f)+'" data-sid="'+esc(sid)+'" data-k="'+esc(x.p.f)+'" alt="" onerror="this.style.visibility=\'hidden\'">'}).join('')+'</div></div>';
+    }else E.forEach(function(e){h+=entHtml(sid,e,false)});
+    var nts=[];E.forEach(function(e){if(e.note)nts.push('<div class="jnote jgnote"><small>'+fmtDate(e.date)+' · '+esc(e.uploader||'')+'</small> '+esc(e.note)+'</div>')});h+=nts.join('');
     h+='</div>';
   });
   h+='</div>';var o=$('jview');if(!o){o=document.createElement('div');o.id='jview';o.className='jov full';document.body.appendChild(o)}o.innerHTML=h;o.classList.add('on');
@@ -248,6 +271,8 @@ document.addEventListener('click',function(e){
   var t=e.target;if(!t.closest)return;
   var x=t.closest('[data-close]');if(x){if(x.getAttribute('data-close')==='jlogin')pendingUp=null;closeOv(x.getAttribute('data-close'));return}
   var up=t.closest('.jup');if(up){uploadUI(up.getAttribute('data-sid'));return}
+  var mo=t.closest('.jmore');if(mo){var ms=mo.getAttribute('data-more');if(ms){expanded[ms]=true;refreshAll();return}}
+  var fd=t.closest('[data-fold]');if(fd){var fs=fd.getAttribute('data-fold');expanded[fs]=false;refreshAll();var ss2=document.querySelector('.jsec[data-sid="'+fs.replace(/"/g,'')+'"]');if(ss2&&ss2.scrollIntoView)ss2.scrollIntoView({block:'nearest'});return}
   var th=t.closest('.jth');if(th){openLB(th);return}
   var pv=t.closest('#jprev');if(pv){lbGo(-1);return}
   var nx=t.closest('#jnext');if(nx){lbGo(1);return}
