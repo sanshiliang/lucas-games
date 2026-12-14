@@ -6,13 +6,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2a1a12">
 <title>深圳亲子漫游记 · Lucas 的 Citywalk</title>
-<link rel="preload" as="image" href="citywalk-assets/scenes/world-sz.webp?v=4">
+<link rel="preload" as="image" href="citywalk-assets/scenes/world-sz.webp?v=5">
 <link rel="stylesheet" href="citywalk-assets/leaflet.css?v=1">
-<link rel="stylesheet" href="citywalk-assets/citywalk.css?v=4">
+<link rel="stylesheet" href="citywalk-assets/citywalk.css?v=5">
 </head>
 <body>
 <div id="world" class="layer on">
-  <div class="stage" id="wstage"><div class="kb"><img class="bg" id="wimg" src="citywalk-assets/scenes/world-sz.webp?v=4" alt="深圳鸟瞰"><div class="shimmer"></div><div class="tags" id="wtags"></div></div></div>
+  <div class="stage" id="wstage"><div class="kb"><img class="bg" id="wimg" src="citywalk-assets/scenes/world-sz.webp?v=5" alt="深圳鸟瞰"><div class="shimmer"></div><div class="tags" id="wtags"></div></div></div>
   <div class="cloud c1"></div><div class="cloud c2"></div><div class="vignette"></div>
   <div class="ribbon top"><span id="wtitle">深圳亲子漫游记</span></div>
   <div class="sub" id="wsub">点一个地方，带 Lucas 出发</div>
@@ -27,10 +27,12 @@
 </div>
 <div id="scene" class="layer">
   <div class="stage" id="sstage"><div class="kb push"><img class="bg" id="simg" alt=""><div class="tags" id="stags"></div></div></div>
-  <div class="vignette"></div>
+  <div id="dmap"></div><div class="vignette"></div>
   <div class="ribbon top"><span id="stitle"></span></div>
   <div class="sub" id="ssub"></div>
   <button class="glassbtn back" id="backBtn">‹ 地图</button>
+  <div class="mtog" id="mtog"><button data-m="map">🗺 地图</button><button data-m="list">📋 列表</button><button data-m="illu">🎨 插画</button></div>
+  <div id="mfilter"></div><div id="pcard"></div>
   <div class="minimap" id="minimap"></div>
   <div class="sdock">
     <button class="glassbtn primary big" id="guideBtn">📜 打开攻略</button>
@@ -45,7 +47,7 @@
 <div id="flash"></div>
 <div id="lightbox"><button class="mx" id="lbx">✕</button><img id="lbimg" alt=""><div class="lbcap" id="lbcap"></div></div>
 <script src="citywalk-assets/leaflet.js?v=1"></script>
-<script src="citywalk-assets/data.js?v=4"></script>
-<script src="citywalk-assets/citywalk.js?v=4"></script>
+<script src="citywalk-assets/data.js?v=5"></script>
+<script src="citywalk-assets/citywalk.js?v=5"></script>
 </body>
 </html>
