@@ -16,6 +16,11 @@
     bex:     { name: "司徒影",   img: "adventure-assets/img/por-bex.webp",           color: "#a855f7" },
     poacher: { name: "威老板",   img: "adventure-assets/img/por-poacher.webp",       color: "#c084fc" },
     hao:     { name: "倒霉豪仔", img: "adventure-assets/img/por-hao.webp",           color: "#a78bfa" },
+    ludi:    { name: "小迅猛龙路迪", img: "adventure-assets/img/dino-xunmeng.png",     color: "#f97316" },
+    jieming: { name: "杰名",    img: "adventure-assets/img/por-luxiu.webp",         color: "#38bdf8" },
+    ouze:    { name: "欧泽",    img: "adventure-assets/img/por-dad.webp",           color: "#4ade80" },
+    peina:   { name: "佩娜",    img: "adventure-assets/img/por-poacher.webp",       color: "#e879f9" },
+    baby:    { name: "小三角龙", img: "adventure-assets/img/dino-sanjiao.png",       color: "#fde047" },
   };
 
   let manifest = {};
@@ -107,42 +112,235 @@
     }
   }
 
-  function stopVoice() {
-    if (activeVoice) {
-      try { activeVoice.pause(); activeVoice.currentTime = 0; } catch (e) {}
-      activeVoice = null;
+  // ================= 严格单通道对白管理器 DialogueQueue =================
+  // 规则：
+  //  1. 全局同一时刻只有 1 条人声；任何新语音都只能排队，绝不叠加、绝不掐断正在说的剧情。
+  //  2. 剧情对白(story)按入队顺序播放；一句 ended 后强制停顿 STORY_GAP_MS 再播下一句。
+  //  3. 操作反馈(cue，如 GO!/LEFT!) 优先级最低：剧情在播或在排队时直接丢弃（画面文字照常显示），
+  //     同一句 cue 有冷却，且两次 cue 之间至少间隔 CUE_MIN_INTERVAL_MS，绝不连发。
+  //  4. 人声播放时暂停带唱词的 BGM/主题曲片段（theme-*.mp3 经语音识别确认都有英文唱词，
+  //     只压低音量仍会和角色抢话），人声全部结束后从原处继续；同时兼容“压低”模式。
+  //  5. 字幕只在这一句真正开始发声时才切换，与声音严格 1:1。
+  //  6. 带人声的主题曲片段(theme-*.mp3 有唱词) 等人声队列空了再播，不会和角色抢话。
+  const DialogueQueue = (function () {
+    const STORY_GAP_MS = 950;          // 剧情句间停顿（0.85–1.1 秒区间内）
+    const CUE_GAP_MS = 600;            // cue 之后的短停顿
+    const CUE_COOLDOWN_MS = 6000;      // 同一句 cue 的冷却
+    const CUE_MIN_INTERVAL_MS = 3500;  // 任意两句 cue 之间的最小间隔
+    const DUCK_RATIO = 0.18;           // 人声期间 BGM 压到原音量的 18%
+    const FADE_STEP_MS = 40;
+
+    let storyQ = [];
+    let cueQ = [];
+    let current = null;       // { item, audio }
+    let gapTimer = null;
+    let inGap = false;
+    let seq = 0;
+    let epoch = 0;            // 场景切换时 +1，旧回调全部作废
+    const cueLastAt = {};
+    let lastCueAt = -1e9;
+    let ducked = false;
+    let fadeTimer = null;
+    let pendingClips = [];
+    const stats = { started: [], overlaps: 0, maxConcurrent: 0, droppedCues: 0, gaps: [] };
+    let playingAudios = new Set();
+
+    function now() { return performance.now(); }
+
+    function voiceBusy() { return !!current || inGap || storyQ.length > 0 || cueQ.length > 0; }
+
+    // ---------- 带唱词的音乐：人声期间暂停，人声全部结束后从原处继续 ----------
+    let musicHeld = false;
+    function duck() { holdMusic(); }
+    function unduck() { releaseMusic(); }
+    function holdMusic() {
+      if (!themeAudio || themeAudio.paused || themeAudio.ended) return;
+      try { themeAudio.pause(); musicHeld = true; } catch (e) {}
     }
-  }
+    function releaseMusic() {
+      ducked = false;
+      if (!musicHeld) return;
+      musicHeld = false;
+      if (themeAudio && themeAudio.paused && !themeAudio.ended) themeAudio.play().catch(() => {});
+    }
+    function applyMusicBase(a, vol) {
+      a._baseVol = vol;
+      a.volume = vol;
+    }
+
+    // ---------- 播放 ----------
+    function stopCurrentAudio() {
+      if (current && current.audio) {
+        const a = current.audio;
+        a.onended = null; a.onerror = null;
+        try { a.pause(); a.currentTime = 0; } catch (e) {}
+        playingAudios.delete(a);
+      }
+      current = null;
+    }
+
+    function finishItem(item, myEpoch, startedAt) {
+      if (myEpoch !== epoch) return;
+      if (current && current.item === item) current = null;
+      const gap = item.gapAfter != null ? item.gapAfter : (item.kind === "cue" ? CUE_GAP_MS : STORY_GAP_MS);
+      // 先进入“停顿”状态，再执行回调：回调里新排入的下一句也必须等停顿结束，绝不贴着上一句开口
+      inGap = gap > 0;
+      if (item.onEnd) { try { item.onEnd(); } catch (e) { console.error(e); } }
+      if (myEpoch !== epoch) return;
+      if (gap > 0) {
+        const pending = storyQ.length > 0 || cueQ.length > 0;
+        // 后面还有台词，或这句属于一组连锁对白（下一句马上会排进来）：完整停顿 0.95 秒；
+        // 否则保留 0.45 秒呼吸，防止紧接着触发的下一句贴上来
+        const wait = (pending || item.chain) ? gap : Math.min(gap, 450);
+        stats.gaps.push(wait);
+        gapTimer = setTimeout(() => { gapTimer = null; inGap = false; pump(); }, wait);
+      } else {
+        pump();
+      }
+    }
+
+    function startItem(item) {
+      const myEpoch = epoch;
+      const fn = manifest[item.key];
+      current = { item, audio: null };
+      if (item.subtitle) {
+        const s = item.subtitle;
+        setSubtitle(s.sp, s.en, s.zh, !!s.student);
+      }
+      if (item.onStart) { try { item.onStart(); } catch (e) { console.error(e); } }
+      if (!fn) { // 没有配音文件：字幕停留一会儿再继续
+        stats.started.push({ key: item.key, kind: item.kind, t: now(), missing: true });
+        setTimeout(() => finishItem(item, myEpoch), 1400);
+        return;
+      }
+      const a = new Audio("adventure-assets/audio/" + fn);
+      current.audio = a;
+      activeVoice = a;
+      let finished = false;
+      const done = () => {
+        if (finished) return;
+        finished = true;
+        playingAudios.delete(a);
+        if (activeVoice === a) activeVoice = null;
+        finishItem(item, myEpoch);
+      };
+      a.onended = done;
+      a.onerror = done;
+      playingAudios.add(a);
+      stats.maxConcurrent = Math.max(stats.maxConcurrent, playingAudios.size);
+      if (playingAudios.size > 1) stats.overlaps++;
+      stats.started.push({ key: item.key, kind: item.kind, t: Math.round(now()) });
+      duck();
+      a.play().catch(() => {
+        // 自动播放被拦截或加载失败：不要瞬间跳到下一句造成“机关枪”效果
+        setTimeout(done, 900);
+      });
+    }
+
+    function pump() {
+      if (current || inGap) return;
+      let next = null;
+      if (storyQ.length) next = storyQ.shift();
+      else if (cueQ.length) next = cueQ.shift();
+      if (next) { startItem(next); return; }
+      // 全部说完
+      if (pendingClips.length) { pendingMusicReplace(); }
+      else releaseMusic();
+    }
+
+    function pendingMusicReplace() {
+      if (!pendingClips.length || voiceBusy()) return;
+      const c = pendingClips[pendingClips.length - 1];
+      pendingClips = [];
+      musicHeld = false;
+      playClipNow(c.filename, c.vol);
+    }
+
+    return {
+      // 剧情对白：排队，按顺序播，句间强制停顿
+      say(key, subtitle, opts) {
+        opts = opts || {};
+        const item = { id: ++seq, key, subtitle: subtitle || null, kind: "story", onEnd: opts.onEnd, onStart: opts.onStart, gapAfter: opts.gapAfter, tag: opts.tag, chain: !!opts.chain };
+        if (opts.replaceSameTag && opts.tag) {
+          storyQ = storyQ.filter((x) => x.tag !== opts.tag);
+        }
+        storyQ.push(item);
+        pump();
+        return item.id;
+      },
+      // 操作反馈：只在完全空闲时说；忙则丢弃；带冷却
+      cue(key, opts) {
+        opts = opts || {};
+        const t = now();
+        const busy = !!current || inGap || storyQ.length > 0 || cueQ.length > 0;
+        if (busy) { stats.droppedCues++; return false; }
+        if (cueLastAt[key] != null && t - cueLastAt[key] < (opts.cooldown || CUE_COOLDOWN_MS)) { stats.droppedCues++; return false; }
+        if (t - lastCueAt < CUE_MIN_INTERVAL_MS) { stats.droppedCues++; return false; }
+        cueLastAt[key] = t; lastCueAt = t;
+        cueQ.push({ id: ++seq, key, subtitle: opts.subtitle || null, kind: "cue", onEnd: opts.onEnd });
+        pump();
+        return true;
+      },
+      // 场景切换：清空队列并停止当前人声
+      reset() {
+        epoch++;
+        storyQ = []; cueQ = []; pendingClips = [];
+        if (gapTimer) { clearTimeout(gapTimer); gapTimer = null; }
+        inGap = false;
+        stopCurrentAudio();
+        activeVoice = null;
+        musicHeld = false;
+      },
+      isBusy: voiceBusy,
+      storyPending() { return storyQ.length + (current && current.item.kind === "story" ? 1 : 0); },
+      deferClip(filename, vol) { pendingClips.push({ filename, vol }); },
+      clearMusicHold() { musicHeld = false; },
+      // 人声进行中才开始的音乐：先不播，等人声结束再播
+      holdMusicElement(a) { musicHeld = true; },
+      applyMusicBase,
+      stats,
+      _queueLengths() { return { story: storyQ.length, cue: cueQ.length, current: current ? current.item.key : null, inGap }; },
+    };
+  })();
+  window.__dialogueQueue = DialogueQueue;
+
+  function stopVoice() { DialogueQueue.reset(); }
+  // 兼容旧调用：默认按剧情排队（不会打断正在说的话）
   function playVoiceKey(key, onEnd) {
-    stopVoice();
-    const fn = manifest[key];
-    if (!fn) { if (onEnd) onEnd(); return; }
-    const a = new Audio("adventure-assets/audio/" + fn);
-    activeVoice = a;
-    if (onEnd) {
-      a.onended = () => { if (activeVoice === a) activeVoice = null; onEnd(); };
-      a.onerror = () => { if (activeVoice === a) activeVoice = null; onEnd(); };
-    }
-    a.play().catch(() => { if (onEnd) onEnd(); });
+    DialogueQueue.say(key, null, { onEnd });
   }
-  function playClip(filename, vol = 0.55) {
+  // 一句带字幕的剧情对白：字幕在开口时才切换
+  function sayStory(key, sp, en, zh, student, onEnd, opts) {
+    const o = Object.assign({ onEnd }, opts || {});
+    return DialogueQueue.say(key, { sp, en, zh, student }, o);
+  }
+  function playClipNow(filename, vol) {
     if (themeAudio) { try { themeAudio.pause(); } catch (e) {} }
+    DialogueQueue.clearMusicHold();
     themeAudio = new Audio("adventure-assets/audio/" + filename);
-    themeAudio.volume = vol;
+    DialogueQueue.applyMusicBase(themeAudio, vol == null ? 0.55 : vol);
     themeAudio.play().catch(() => {});
+  }
+  // 带唱词的主题曲片段：有人在说话就等他说完
+  function playClip(filename, vol = 0.55) {
+    if (DialogueQueue.isBusy()) { DialogueQueue.deferClip(filename, vol); return; }
+    playClipNow(filename, vol);
   }
   function toggleThemeSong() {
     ensureAudioCtx();
     const btn = $("btn-theme");
     if (themePlaying && themeAudio) {
       themeAudio.pause(); themePlaying = false;
+      DialogueQueue.clearMusicHold();
       if (btn) btn.textContent = "🎵 主题曲";
       return;
     }
     if (themeAudio) { try { themeAudio.pause(); } catch (e) {} }
     themeAudio = new Audio("adventure-assets/audio/theme-full.mp3");
-    themeAudio.loop = true; themeAudio.volume = 0.5;
-    themeAudio.play().catch(() => {});
+    themeAudio.loop = true;
+    DialogueQueue.applyMusicBase(themeAudio, 0.5);
+    if (DialogueQueue.isBusy()) DialogueQueue.holdMusicElement(themeAudio);
+    else themeAudio.play().catch(() => {});
     themePlaying = true;
     if (btn) btn.textContent = "⏸️ 暂停曲";
   }
@@ -222,7 +420,7 @@
     scene.add(worldRoot);
     sceneObjs = {};
     scene.background = new T.Color(bgHex);
-    scene.fog = fogColor ? new T.Fog(fogColor, 42, 165) : null;
+    scene.fog = fogColor ? (typeof fogColor === "object" ? new T.Fog(fogColor.color, fogColor.near || 42, fogColor.far || 165) : new T.Fog(fogColor, 42, 165)) : null;
   }
 
   // ================= MAP & 3D TRANSFORM SHOWCASE =================
@@ -259,8 +457,9 @@
   }
 
   function renderMap() {
+    if (mode === "ep1" && window.EPISODE1_3D) window.EPISODE1_3D.stop();
     mode = "map";
-    stopVoice();
+    DialogueQueue.reset();
     clearOverlays();
     setSubtitle(null, "", "");
     $("screen-map").classList.remove("hidden");
@@ -287,14 +486,14 @@
       const unlocked = lv.id <= save.unlocked;
       const st = save.stars[lv.id] || 0;
       const card = document.createElement("button");
-      card.className = "lv-card" + (unlocked ? "" : " locked") + (lv.isTeamRace ? " race" : "");
+      card.className = "lv-card" + (unlocked ? "" : " locked") + (lv.isTeamRace ? " race" : "") + (lv.id === 1 ? " ep1-featured" : "");
       card.dataset.levelId = String(lv.id);
       card.innerHTML =
         '<div class="lv-top">' +
-          '<span class="lv-num">' + (lv.isTeamRace ? "🏆 " : "") + "第 " + lv.id + " 关</span>" +
+          '<span class="lv-num">' + (lv.id === 1 ? "🎬 第 1 关 · 10 分钟完整样板关" : ((lv.isTeamRace ? "🏆 " : "") + "第 " + lv.id + " 关")) + "</span>" +
           '<span class="lv-stars">' + (unlocked ? ("⭐".repeat(st) + "☆".repeat(3 - st)) : "🔒") + "</span>" +
         "</div>" +
-        '<div class="lv-title">' + lv.title + "</div>" +
+        '<div class="lv-title">' + (lv.id === 1 ? "早餐大乌龙 & 小三角龙回家" : lv.title) + "</div>" +
         '<div class="lv-ef">' + lv.efUnit + "</div>";
       card.onclick = unlocked ? () => startLevel(lv.id) : () => playSfx("comedy");
       grid.appendChild(card);
@@ -303,6 +502,7 @@
 
   function enterTransformDemo() {
     ensureAudioCtx();
+    DialogueQueue.reset();
     mode = "demo";
     $("screen-map").classList.add("hidden");
     $("screen-play").classList.add("hidden");
@@ -313,8 +513,7 @@
       if (mode === "demo" && sceneObjs.transformer) {
         sceneObjs.transformer.userData.state.targetMorph = 1;
         playSfx("transform");
-        playVoiceKey("gesture_transform");
-        setSubtitle("lucas", "Transform! Thunder Rex!", "3D 机械变形！黄金雷龙侠！", false);
+        sayStory("gesture_transform", "lucas", "Transform! Thunder Rex!", "3D 机械变形！黄金雷龙侠！", false);
       }
     }, 350);
   }
@@ -322,6 +521,7 @@
   // ================= LEVEL START & ACT 1: 3D LIVING ROOM =================
   function startLevel(id) {
     ensureAudioCtx();
+    DialogueQueue.reset();
     const lv = LEVELS.find((x) => x.id === id);
     if (!lv) return;
     currentLevel = lv;
@@ -331,6 +531,24 @@
     $("hud-lv").textContent = "第 " + lv.id + " 关 · " + lv.title;
     $("hud-ef").textContent = lv.efUnit;
     $("drive-progress").classList.add("hidden");
+    if (lv.id === 1 && window.EPISODE1_3D) {
+      mode = "ep1";
+      $("hud-lv").textContent = "第 1 关 · 早餐大乌龙 & 小三角龙回家";
+      window.EPISODE1_3D.start({
+        THREE: T, M, scene, camera, renderer,
+        getWorldRoot: () => worldRoot,
+        resetWorld, DialogueQueue, sayStory, playSfx, playClip, setSubtitle, showActionPop, clearOverlays,
+        setHudAct: (txt) => { $("hud-act").textContent = txt; },
+        setShake: (sec) => { shakeTime = Math.max(shakeTime, sec || 0.25); },
+        saveComplete: (stars) => {
+          save.stars[1] = Math.max(save.stars[1] || 0, stars || 3);
+          save.unlocked = Math.max(save.unlocked, 2);
+          persistSave();
+        },
+        returnToMap: renderMap
+      });
+      return;
+    }
     enterAct1();
   }
 
@@ -379,11 +597,10 @@
       playSfx("pop");
       btn.classList.add("popped");
       setTimeout(() => btn.remove(), 240);
-      setSubtitle("lucas", it.word.toUpperCase() + "!", it.zh + "！太棒啦！", true);
-      playVoiceKey("L" + lv.id + "_item", () => {
+      // 排队说，不打断爸爸妈妈还没说完的话；警报等全部对白说完再响
+      sayStory("L" + lv.id + "_item", "lucas", it.word.toUpperCase() + "!", it.zh + "！太棒啦！", true, () => {
         if (mode === "act1") triggerQuantumAlert();
       });
-      setTimeout(() => { if (mode === "act1" && !sceneObjs.alertOn) triggerQuantumAlert(); }, 1800);
     };
     $("stage-overlays").appendChild(btn);
 
@@ -392,10 +609,10 @@
     function sayLine(i) {
       if (mode !== "act1" || i >= lines.length) return;
       const ln = lines[i];
-      setSubtitle(ln.sp, ln.en, ln.zh, true);
-      playVoiceKey("L" + lv.id + "_a1_" + i, () => setTimeout(() => sayLine(i + 1), 300));
+      // 开场对白一次性全部排队，保证顺序固定；之后点道具的台词只会排在它们后面
+      sayStory("L" + lv.id + "_a1_" + i, ln.sp, ln.en, ln.zh, true, null, { chain: i < lines.length - 1 });
     }
-    sayLine(0);
+    for (let i = 0; i < lines.length; i++) sayLine(i);
   }
 
   function triggerQuantumAlert() {
@@ -415,12 +632,12 @@
       enterAct2Drive();
     };
     $("stage-overlays").appendChild(cta);
-    setSubtitle("luxiu", "Lucas! Emergency! Quantum heroes, let's go!", "Lucas！紧急救援任务！量子战队出发！", false);
-    playVoiceKey("alert_call");
+    sayStory("alert_call", "luxiu", "Lucas! Emergency! Quantum heroes, let's go!", "Lucas！紧急救援任务！量子战队出发！", false);
   }
 
   // ================= ACT 2A: 3D DRIVING / TEAM RACE =================
   function enterAct2Drive() {
+    // 不打断还没说完的警报台词：下一幕的对白排在它后面
     mode = "act2_drive";
     clearOverlays();
     const lv = currentLevel;
@@ -485,20 +702,28 @@
       dinoZ: -12.5
     };
 
+    // 两句一起排队：即使开车很快进入变形阶段，卢修的回应也不会被丢掉
+    sayStory("L" + lv.id + "_v", lv.act2.villainLine.sp, lv.act2.villainLine.en, lv.act2.villainLine.zh, false, null, { chain: true });
+    sayStory("L" + lv.id + "_h", lv.act2.heroLine.sp, lv.act2.heroLine.en, lv.act2.heroLine.zh, false);
+    // 带唱词的过场音乐等对白说完再播
     playClip("theme-start.mp3", 0.45);
-    setSubtitle(lv.act2.villainLine.sp, lv.act2.villainLine.en, lv.act2.villainLine.zh, false);
-    playVoiceKey("L" + lv.id + "_v", () => {
-      if (mode === "act2_drive") {
-        setSubtitle(lv.act2.heroLine.sp, lv.act2.heroLine.en, lv.act2.heroLine.zh, false);
-        playVoiceKey("L" + lv.id + "_h");
-      }
-    });
   }
 
   // ================= ACT 2B: 360° 3D CAR -> MECHA TRANSFORM + RAINBOW BUBBLE RESCUE =================
   function enterAct2TransformPhase() {
     if (mode !== "act2_drive") return;
     mode = "act2_transform";
+    sceneObjs.driveDialogueDone = false;
+    const waitDialogue = () => {
+      if (mode !== "act2_transform") return;
+      if (DialogueQueue.isBusy()) { setTimeout(waitDialogue, 200); return; }
+      sceneObjs.driveDialogueDone = true;
+      showTransformBubble();
+    };
+    waitDialogue();
+  }
+
+  function showTransformBubble() {
     const s = sceneObjs;
     s.speed = 0;
     s.lane = 0;
@@ -527,9 +752,8 @@
       tBtn.classList.add("popped");
       setTimeout(() => tBtn.remove(), 220);
       playSfx("transform");
+      sayStory("gesture_transform", "lucas", "Transform! Thunder Rex!", "3D 折叠变形！黄金雷龙侠出击！", false);
       playClip("theme-transform.mp3", 0.55);
-      playVoiceKey("gesture_transform");
-      setSubtitle("lucas", "Transform! Thunder Rex!", "3D 折叠变形！黄金雷龙侠出击！", false);
       s.transformer.userData.state.targetMorph = 1;
       shakeTime = 0.45;
       // After 1.9s 360° transformation, enter 3D Physical Bubble Rescue!
@@ -585,10 +809,9 @@
       el.classList.add("popped");
       setTimeout(() => el.remove(), 220);
 
-      setSubtitle(b.sp, b.en, b.zhLine, false);
       const idx = s.bubbleIdx;
       s.bubbleIdx += 1;
-      playVoiceKey("L" + lv.id + "_b" + idx + "_l", () => {
+      sayStory("L" + lv.id + "_b" + idx + "_l", b.sp, b.en, b.zhLine, false, () => {
         if (mode !== "act2_rescue") return;
         if (s.bubbleIdx >= lv.act2.bubbles.length) setTimeout(completeRescue3D, 450);
         else setTimeout(spawnRescueBubble, 350);
@@ -623,7 +846,6 @@
     persistSave();
 
     playSfx("comedy");
-    playClip("theme-win.mp3", 0.5);
     $("hud-act").textContent = "第三幕 · 3D 搞笑反转彩蛋";
     $("drive-progress").classList.add("hidden");
 
@@ -671,10 +893,10 @@
     function sayTwist(i) {
       if (mode !== "act3" || i >= lines.length) return;
       const ln = lines[i];
-      setSubtitle(ln.sp, ln.en, ln.zh, true);
-      playVoiceKey("L" + lv.id + "_a3_" + i, () => setTimeout(() => sayTwist(i + 1), 350));
+      sayStory("L" + lv.id + "_a3_" + i, ln.sp, ln.en, ln.zh, true, null, { chain: i < lines.length - 1 });
     }
-    sayTwist(0);
+    for (let i = 0; i < lines.length; i++) sayTwist(i);
+    playClip("theme-win.mp3", 0.5); // 带唱词的胜利片段等反转对白说完再播
   }
 
   // ================= INTUITIVE POINTER / TOUCH GESTURES (ZERO FIXED 4 BUTTONS!) =================
@@ -697,14 +919,14 @@
             sceneObjs.jumpVy = 7.5;
             playSfx("jump");
             showActionPop(e.clientX, e.clientY, "JUMP!");
-            playVoiceKey("gesture_jump");
+            DialogueQueue.cue("gesture_jump");
           }
         } else {
           // Run Student Lucas in 3D toward tapped floor X!
           const nx = ((e.clientX / window.innerWidth) - 0.5) * 6.4;
           sceneObjs.targetX = Math.max(-3.0, Math.min(3.0, nx));
           showActionPop(e.clientX, e.clientY, "GO!");
-          playVoiceKey("gesture_go");
+          DialogueQueue.cue("gesture_go");
         }
       } else if (mode === "act2_drive" && sceneObjs.transformer) {
         if (dist > 34) {
@@ -713,16 +935,16 @@
               sceneObjs.jumpVy = 11.5;
               playSfx("jump");
               showActionPop(e.clientX, e.clientY, "JUMP! 飞跃！");
-              playVoiceKey("gesture_jump");
+              DialogueQueue.cue("gesture_jump");
             }
           } else if (dx < -32) {
             sceneObjs.lane = Math.max(-1, sceneObjs.lane - 1);
             showActionPop(e.clientX, e.clientY, "LEFT! 向左！");
-            playVoiceKey("gesture_left");
+            DialogueQueue.cue("gesture_left");
           } else if (dx > 32) {
             sceneObjs.lane = Math.min(1, sceneObjs.lane + 1);
             showActionPop(e.clientX, e.clientY, "RIGHT! 向右！");
-            playVoiceKey("gesture_right");
+            DialogueQueue.cue("gesture_right");
           }
         } else {
           // Tap upper/front half = Turbo Boost GO! Tap lower/back = Brake BACK!
@@ -731,11 +953,11 @@
             sceneObjs.transformer.userData.state.boost = 1.0;
             sceneObjs.distance += 14;
             showActionPop(e.clientX, e.clientY, "GO! 涡轮加速！");
-            playVoiceKey("gesture_go");
+            DialogueQueue.cue("gesture_go");
           } else {
             sceneObjs.speed = 12;
             showActionPop(e.clientX, e.clientY, "BACK! 减速！");
-            playVoiceKey("gesture_back");
+            DialogueQueue.cue("gesture_back");
           }
         }
       }
@@ -758,6 +980,8 @@
       }
       if (s.lucasHero) s.lucasHero.userData.animate(t, "cheer");
       if (s.luxiu) s.luxiu.userData.animate(t, "idle");
+    } else if (mode === "ep1") {
+      if (window.EPISODE1_3D) window.EPISODE1_3D.update(dt, t);
     } else if (mode === "act1") {
       const s = sceneObjs;
       if (s.lucas) {
@@ -920,8 +1144,8 @@
   // ================= PARENT UNLOCK & INIT =================
   function bindUI() {
     $("btn-theme").onclick = toggleThemeSong;
-    $("btn-map-speaker").onclick = () => { ensureAudioCtx(); playVoiceKey("ui_welcome"); };
-    $("btn-play-speaker").onclick = () => { ensureAudioCtx(); playVoiceKey(currentZhKey); };
+    $("btn-map-speaker").onclick = () => { ensureAudioCtx(); DialogueQueue.say("ui_welcome", null, { tag: "speaker", replaceSameTag: true }); };
+    $("btn-play-speaker").onclick = () => { ensureAudioCtx(); DialogueQueue.say(currentZhKey, null, { tag: "speaker", replaceSameTag: true }); };
     $("btn-hud-map").onclick = () => renderMap();
 
     $("btn-demo-3d").onclick = () => enterTransformDemo();
@@ -931,11 +1155,9 @@
       st.targetMorph = st.targetMorph > 0.5 ? 0 : 1;
       playSfx("transform");
       if (st.targetMorph > 0.5) {
-        playVoiceKey("gesture_transform");
-        setSubtitle("lucas", "Transform! Thunder Rex!", "3D 折叠变形！黄金雷龙侠！", false);
+        sayStory("gesture_transform", "lucas", "Transform! Thunder Rex!", "3D 折叠变形！黄金雷龙侠！", false, null, { tag: "demo", replaceSameTag: true });
       } else {
-        playVoiceKey("gesture_go");
-        setSubtitle("lucas", "Thunder Rover! Let's roll!", "雷霆暴龙越野战车形态！", false);
+        sayStory("gesture_go", "lucas", "Thunder Rover! Let's roll!", "雷霆暴龙越野战车形态！", false, null, { tag: "demo", replaceSameTag: true });
       }
     };
     $("btn-demo-back").onclick = () => renderMap();
@@ -954,6 +1176,10 @@
     try {
       const r = await fetch("adventure-assets/audio-manifest.json");
       manifest = await r.json();
+      try {
+        const r2 = await fetch("adventure-assets/audio/ep1/manifest.json");
+        if (r2.ok) Object.assign(manifest, await r2.json());
+      } catch (e2) {}
     } catch (e) {}
     initThree();
     bindGestures();
