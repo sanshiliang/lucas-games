@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🦖</text></svg>">
+<title>跟着卢修去冒险 · Lucas 英文闯关游戏</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;background:#0f172a;color:#fff}
+.hidden{display:none!important}
+
+/* ========== MAP SCREEN ========== */
+#screen-map{position:relative;width:100%;height:100%;background:url(adventure-assets/img/map-bg.webp) center/cover no-repeat;display:flex;flex-direction:column}
+#screen-map::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(15,23,42,.55) 0%,rgba(15,23,42,.25) 45%,rgba(15,23,42,.78) 100%);pointer-events:none}
+.map-header{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:14px 20px;gap:12px}
+.hero-badges{display:flex;align-items:center;gap:10px}
+.avatar-pair{display:flex}
+.avatar-pair img{width:54px;height:54px;border-radius:50%;object-fit:cover;border:3px solid #facc15;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+.avatar-pair img:nth-child(2){margin-left:-12px;border-color:#ef4444}
+.title-box h1{margin:0;font-size:22px;font-weight:900;text-shadow:0 2px 8px rgba(0,0,0,.6);letter-spacing:.5px}
+.title-box .sub{font-size:13px;color:#fde047;font-weight:700;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+.map-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pill{background:rgba(15,23,42,.76);border:2px solid rgba(255,255,255,.28);color:#fff;border-radius:999px;padding:8px 14px;font-size:14px;font-weight:800;cursor:pointer;backdrop-filter:blur(8px);display:inline-flex;align-items:center;gap:6px;transition:transform .12s}
+.pill:active{transform:scale(.94)}
+.pill.star{border-color:#facc15;color:#fef08a}
+.pill.speaker{background:linear-gradient(135deg,#0ea5e9,#2563eb);border-color:#7dd3fc;font-size:18px;padding:8px 14px}
+
+.chapter-tabs{position:relative;z-index:2;display:flex;justify-content:center;gap:10px;padding:4px 20px 10px;flex-wrap:wrap}
+.ch-tab{background:rgba(15,23,42,.72);color:#e2e8f0;border:2px solid rgba(255,255,255,.25);border-radius:999px;padding:8px 18px;font-size:15px;font-weight:800;cursor:pointer;backdrop-filter:blur(6px)}
+.ch-tab.active{background:linear-gradient(135deg,#facc15,#f59e0b);color:#1e1b4b;border-color:#fef08a;box-shadow:0 4px 16px rgba(250,204,21,.45)}
+
+.level-grid{position:relative;z-index:2;flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:8px 28px 14px;align-content:center;max-width:1120px;width:100%;margin:0 auto}
+.lv-card{background:rgba(15,23,42,.82);border:2.5px solid rgba(56,189,248,.65);border-radius:20px;padding:14px 16px;text-align:left;color:#fff;cursor:pointer;backdrop-filter:blur(10px);box-shadow:0 8px 22px rgba(0,0,0,.35);transition:transform .14s,border-color .14s;display:flex;flex-direction:column;gap:6px}
+.lv-card:hover{transform:translateY(-2px);border-color:#facc15}
+.lv-card:active{transform:scale(.96)}
+.lv-card.race{border-color:#facc15;background:linear-gradient(135deg,rgba(120,53,15,.86),rgba(30,41,59,.88))}
+.lv-card.locked{opacity:.52;border-color:rgba(148,163,184,.4);cursor:not-allowed}
+.lv-top{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:800;color:#7dd3fc}
+.lv-card.race .lv-top{color:#fde047}
+.lv-title{font-size:17px;font-weight:900;line-height:1.25}
+.lv-ef{font-size:12px;color:#cbd5e1;background:rgba(255,255,255,.1);padding:3px 9px;border-radius:999px;align-self:flex-start}
+
+.map-footer{position:relative;z-index:2;text-align:center;padding:8px 16px 14px;font-size:13px;color:#e2e8f0;font-weight:700;text-shadow:0 1px 4px rgba(0,0,0,.7)}
+.map-footer a{color:#7dd3fc;text-decoration:none;margin-left:14px}
+
+/* ========== PLAY SCREEN (MOVIE-GRADE, ZERO FIXED 4 BUTTONS) ========== */
+#screen-play{position:relative;width:100%;height:100%;overflow:hidden}
+.play-hud{position:absolute;top:12px;left:16px;right:16px;z-index:30;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
+.play-hud>*{pointer-events:auto}
+.hud-left{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hud-tag{background:rgba(15,23,42,.72);border:1.5px solid rgba(255,255,255,.28);border-radius:999px;padding:6px 13px;font-size:13px;font-weight:800;backdrop-filter:blur(8px)}
+.hud-tag.act{border-color:#facc15;color:#fef08a}
+.hud-tag.ef{border-color:#38bdf8;color:#bae6fd}
+.btn-speaker-round{width:50px;height:50px;border-radius:50%;border:2.5px solid #bae6fd;background:linear-gradient(135deg,#0ea5e9,#2563eb);color:#fff;font-size:24px;cursor:pointer;box-shadow:0 6px 18px rgba(14,165,233,.5);display:flex;align-items:center;justify-content:center}
+.btn-speaker-round:active{transform:scale(.9)}
+
+/* Story (Act 1 & Act 3) */
+#act-story-wrap{position:relative;width:100%;height:100%}
+#story-bg{position:absolute;inset:0;background-size:cover;background-position:center;filter:brightness(.95)}
+#story-stage{position:relative;z-index:10;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:66px 24px 120px}
+.fam-cast{display:flex;align-items:flex-end;justify-content:center;gap:28px;margin-bottom:16px}
+.char-card{display:flex;flex-direction:column;align-items:center;gap:8px;transition:transform .25s}
+.char-card img{width:142px;height:142px;border-radius:50%;object-fit:cover;border:5px solid rgba(255,255,255,.85);box-shadow:0 10px 26px rgba(0,0,0,.35)}
+.char-card.center img{width:162px;height:162px;border-color:#facc15}
+.char-card span{background:rgba(15,23,42,.78);padding:4px 14px;border-radius:999px;font-size:14px;font-weight:800}
+.char-card.speaking{transform:scale(1.1) translateY(-8px)}
+.char-card.speaking img{box-shadow:0 0 0 6px rgba(250,204,21,.6),0 14px 32px rgba(0,0,0,.45)}
+
+.life-action-area{min-height:130px;display:flex;align-items:center;justify-content:center}
+
+/* Iridescent Rainbow Glowing Bubble (Reference Image 2 Style!) */
+.rainbow-bubble{position:relative;width:148px;height:148px;border-radius:50%;border:3px solid rgba(255,255,255,.92);background:radial-gradient(circle at 30% 28%,rgba(255,255,255,.55),rgba(125,211,252,.28) 45%,rgba(192,132,252,.32) 78%,rgba(250,204,21,.38) 100%);box-shadow:0 0 28px rgba(125,211,252,.78),0 0 52px rgba(244,114,182,.42),inset 0 0 18px rgba(255,255,255,.7);color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;backdrop-filter:blur(4px);animation:floatBubble 2.1s ease-in-out infinite;transition:transform .16s}
+.rainbow-bubble:active{transform:scale(.9)}
+.rainbow-bubble.popped{transform:scale(1.45);opacity:0;transition:all .24s ease-out}
+.rb-emoji{font-size:34px;line-height:1}
+.rb-en{font-size:26px;font-weight:900;text-shadow:0 2px 8px rgba(0,0,0,.78);letter-spacing:.3px}
+.rb-zh{font-size:15px;font-weight:800;color:#fef9c3;text-shadow:0 1px 6px rgba(0,0,0,.85)}
+.rb-tap{position:absolute;bottom:-14px;right:-8px;font-size:26px;animation:tapPulse 1s ease-in-out infinite}
+@keyframes floatBubble{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+@keyframes tapPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.22)}}
+
+.scene-bubble{position:absolute;z-index:25;transform:translate(-50%,-50%);width:158px;height:158px}
+
+.transform-cta{background:linear-gradient(135deg,#facc15,#f97316);color:#1e1b4b;border:3px solid #fef08a;border-radius:999px;padding:16px 34px;font-size:22px;font-weight:900;cursor:pointer;box-shadow:0 0 30px rgba(250,204,21,.8);animation:tapPulse 1.1s ease-in-out infinite}
+.transform-splash{display:flex;flex-direction:column;align-items:center;gap:14px}
+.ts-img{max-width:560px;width:72vw;border-radius:24px;border:4px solid #facc15;box-shadow:0 0 44px rgba(56,189,248,.85)}
+.ts-badge{background:linear-gradient(135deg,#0ea5e9,#2563eb);padding:10px 26px;border-radius:999px;font-size:22px;font-weight:900;border:2px solid #bae6fd}
+
+/* Act 2 Canvas */
+#act2-canvas-wrap{position:relative;width:100%;height:100%}
+#game-canvas{width:100%;height:100%;display:block;touch-action:none}
+#stage-overlays{position:absolute;inset:0;pointer-events:none;z-index:25}
+#stage-overlays .scene-bubble{pointer-events:auto}
+.action-pop{position:absolute;transform:translate(-50%,-50%);font-size:32px;font-weight:900;color:#fef08a;text-shadow:0 3px 0 #1e1b4b,0 6px 18px rgba(0,0,0,.6);pointer-events:none;animation:popUp .9s ease-out forwards;white-space:nowrap}
+@keyframes popUp{0%{opacity:0;transform:translate(-50%,-30%) scale(.7)}20%{opacity:1;transform:translate(-50%,-65%) scale(1.12)}100%{opacity:0;transform:translate(-50%,-125%) scale(1)}}
+
+/* Act 3 Funny Twist Card */
+.twist-card{background:rgba(15,23,42,.84);border:3px solid #facc15;border-radius:28px;padding:24px 32px;max-width:680px;width:90%;text-align:center;backdrop-filter:blur(12px);box-shadow:0 16px 44px rgba(0,0,0,.5)}
+.twist-stars{font-size:28px;font-weight:900;color:#fde047;margin-bottom:8px}
+.twist-emoji{font-size:66px;margin:6px 0;animation:floatBubble 1.6s ease-in-out infinite}
+.twist-desc{font-size:18px;line-height:1.5;font-weight:700;color:#f8fafc;margin:10px 0 18px}
+.twist-btns{display:flex;justify-content:center;gap:14px;flex-wrap:wrap}
+.cta-next{background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;border:2.5px solid #bbf7d0;border-radius:999px;padding:13px 30px;font-size:19px;font-weight:900;cursor:pointer}
+.cta-map{background:rgba(255,255,255,.15);color:#fff;border:2px solid rgba(255,255,255,.4);border-radius:999px;padding:13px 24px;font-size:17px;font-weight:800;cursor:pointer}
+
+/* Movie-style Bilingual Subtitles (Bottom Center, Reference Image 2 Style!) */
+#subtitle-bar{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);z-index:35;display:flex;align-items:center;gap:12px;background:rgba(15,23,42,.74);border:2px solid rgba(255,255,255,.28);border-radius:20px;padding:9px 20px;max-width:min(820px,92vw);backdrop-filter:blur(8px);pointer-events:none}
+#sub-avatar{width:50px;height:50px;border-radius:50%;object-fit:cover;border:3px solid #facc15;flex-shrink:0}
+.sub-text{text-align:left}
+#sub-name{font-size:12px;font-weight:900;letter-spacing:.4px}
+#sub-en{font-size:21px;font-weight:900;color:#fff;text-shadow:0 2px 4px rgba(0,0,0,.95);line-height:1.2}
+#sub-zh{font-size:15px;font-weight:700;color:#e2e8f0;text-shadow:0 1px 4px rgba(0,0,0,.95)}
+
+/* Parent Modal */
+.modal{position:fixed;inset:0;z-index:60;background:rgba(15,23,42,.76);display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px)}
+.modal-box{background:#1e293b;border:2px solid #38bdf8;border-radius:22px;padding:22px 26px;width:min(420px,90vw);color:#fff;display:flex;flex-direction:column;gap:12px}
+.modal-box h2{margin:0;font-size:20px}
+.modal-row{display:flex;gap:8px;align-items:center}
+.modal-row input{flex:1;padding:10px;border-radius:12px;border:1px solid #64748b;background:#0f172a;color:#fff;font-size:16px}
+.m-btn{padding:10px 16px;border-radius:12px;border:none;font-weight:800;font-size:15px;cursor:pointer;background:#38bdf8;color:#0f172a}
+.m-btn.warn{background:#f97316;color:#fff}
+.m-btn.ghost{background:rgba(255,255,255,.15);color:#fff}
+
+@media (max-width:760px){
+  .level-grid{grid-template-columns:repeat(2,minmax(0,1fr));padding:6px 14px}
+  .char-card img{width:96px;height:96px}
+  .char-card.center img{width:110px;height:110px}
+  .rainbow-bubble,.scene-bubble{width:124px;height:124px}
+  .rb-en{font-size:20px}
+  #sub-en{font-size:17px}
+}
+</style>
+</head>
+<body>
+
+<!-- ==================== SCREEN 1: SEASON 1 ADVENTURE MAP ==================== -->
+<div id="screen-map">
+  <div class="map-header">
+    <div class="hero-badges">
+      <div class="avatar-pair">
+        <img src="adventure-assets/img/por-lucas-hero.webp" alt="Lucas">
+        <img src="adventure-assets/img/por-luxiu.webp" alt="卢修">
+      </div>
+      <div class="title-box">
+        <h1>跟着卢修去冒险</h1>
+        <div class="sub">量子战队 × 英孚 16 单元沉浸式英文闯关</div>
+      </div>
+    </div>
+    <div class="map-tools">
+      <span class="pill star">⭐ <span id="star-count">0 / 72</span></span>
+      <button class="pill" id="btn-theme">🎵 主题曲</button>
+      <button class="pill" id="btn-parent">🔑 家长解锁</button>
+      <button class="pill speaker" id="btn-map-speaker" title="中文语音引导">🔊</button>
+    </div>
+  </div>
+
+  <div class="chapter-tabs" id="chapter-tabs"></div>
+  <div class="level-grid" id="level-grid"></div>
+
+  <div class="map-footer">
+    ✨ 第一季 24 关起步（无大结局 · Season 2 更多恐龙岛冒险持续扩展中）
+    <a href="index.html">🏠 返回游戏大厅</a>
+  </div>
+</div>
+
+<!-- ==================== SCREEN 2: FULL-SCREEN MOVIE GAMEPLAY ==================== -->
+<div id="screen-play" class="hidden">
+  <div class="play-hud">
+    <div class="hud-left">
+      <button class="pill" id="btn-hud-map">← 地图</button>
+      <span class="hud-tag" id="hud-lv">第 1 关</span>
+      <span class="hud-tag act" id="hud-act">第一幕 · 家里日常</span>
+      <span class="hud-tag ef" id="hud-ef">Unit 1</span>
+    </div>
+    <button class="btn-speaker-round" id="btn-play-speaker" title="点击重听中文语音提示">🔊</button>
+  </div>
+
+  <!-- Act 1 & Act 3 Story Container -->
+  <div id="act-story-wrap">
+    <div id="story-bg"></div>
+    <div id="story-stage"></div>
+  </div>
+
+  <!-- Act 2 Interactive Canvas Container (No Fixed Bottom Buttons!) -->
+  <div id="act2-canvas-wrap" class="hidden">
+    <canvas id="game-canvas"></canvas>
+  </div>
+
+  <!-- Dynamic Bubbles & Action Popups -->
+  <div id="stage-overlays"></div>
+
+  <!-- Movie-style Bilingual Subtitles -->
+  <div id="subtitle-bar" class="hidden">
+    <img id="sub-avatar" src="adventure-assets/img/por-lucas-hero.webp" alt="">
+    <div class="sub-text">
+      <div id="sub-name">Lucas</div>
+      <div id="sub-en">I'll control it!</div>
+      <div id="sub-zh">我会控制它！</div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== PARENT UNLOCK MODAL ==================== -->
+<div id="modal-parent" class="modal hidden">
+  <div class="modal-box">
+    <h2>🔑 家长关卡管理</h2>
+    <div style="font-size:13px;color:#cbd5e1">可自由解锁至任意关卡，方便 Lucas 在 iPad 上直接玩想玩的主题关或团建赛。</div>
+    <div class="modal-row">
+      <input id="parent-lv-input" type="number" min="1" max="24" value="17" placeholder="输入关卡号 1-24">
+      <button class="m-btn" id="btn-unlock-num">解锁至此关</button>
+    </div>
+    <button class="m-btn" id="btn-unlock-all">✨ 一键解锁第一季全部 24 关</button>
+    <button class="m-btn warn" id="btn-reset-save">重置进度到第 1 关</button>
+    <button class="m-btn ghost" id="btn-parent-close">关闭</button>
+  </div>
+</div>
+
+<script src="adventure-assets/levels-s1.js"></script>
+<script src="adventure-assets/game.js"></script>
+</body>
+</html>
