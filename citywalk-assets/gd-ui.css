@@ -1,0 +1,306 @@
+/* Guangdong + HK/MO Province & City District Explorer */
+#gdlayer, #citylayer {
+  background: #f3ead6;
+  color: var(--ink);
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+}
+.gd-top {
+  position: relative;
+  z-index: 20;
+  padding: calc(var(--safe-t) + 10px) 14px 8px;
+  background: linear-gradient(180deg, rgba(246,236,216,.98), rgba(246,236,216,.92));
+  border-bottom: 1px solid rgba(180,145,85,.35);
+  box-shadow: 0 4px 14px rgba(60,35,10,.08);
+  flex-shrink: 0;
+}
+.gd-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.gd-back {
+  border: 1.5px solid var(--gold);
+  background: var(--cream2);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 13.5px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(60,35,10,.08);
+}
+.gd-back:active { transform: scale(.96); }
+.gd-titlebox { min-width: 0; flex: 1; }
+.gd-titlebox h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: clamp(17px, 4.2vw, 22px);
+  color: var(--crimson);
+  letter-spacing: .06em;
+  line-height: 1.2;
+}
+.gd-titlebox p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gd-pills {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 8px 0 2px;
+  scrollbar-width: none;
+}
+.gd-pills::-webkit-scrollbar { display: none; }
+.gd-pills button {
+  flex: 0 0 auto;
+  border: 1px solid rgba(180,145,85,.45);
+  background: #fbf5e8;
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all .15s;
+}
+.gd-pills button.on {
+  background: var(--crimson);
+  color: var(--cream2);
+  border-color: var(--crimson);
+  box-shadow: 0 2px 8px rgba(158,27,44,.25);
+}
+
+.gd-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.gd-mapwrap {
+  position: relative;
+  flex: 1 1 54%;
+  min-height: 220px;
+  background: #efe5ce;
+}
+#gdmap, #citymap {
+  position: absolute;
+  inset: 0;
+  background: #efe5ce;
+}
+.gd-map-hint {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  z-index: 450;
+  background: rgba(251,245,232,.92);
+  border: 1px solid rgba(180,145,85,.45);
+  color: var(--sub);
+  font-size: 11.5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  pointer-events: none;
+  box-shadow: 0 2px 8px rgba(40,20,5,.08);
+}
+
+.gd-listwrap {
+  flex: 0 0 auto;
+  max-height: 46%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  background: var(--cream2);
+  border-top: 1.5px solid rgba(180,145,85,.4);
+  padding: 10px 12px calc(var(--safe-b) + 16px);
+  box-shadow: 0 -4px 16px rgba(50,30,10,.08);
+}
+.gd-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.gd-card {
+  position: relative;
+  background: #fffdf8;
+  border: 1px solid rgba(190,155,95,.42);
+  border-radius: 12px;
+  padding: 10px 11px;
+  cursor: pointer;
+  text-align: left;
+  transition: transform .14s, border-color .14s, box-shadow .14s;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.gd-card:hover {
+  border-color: var(--crimson);
+  box-shadow: 0 4px 12px rgba(158,27,44,.12);
+}
+.gd-card:active { transform: scale(.98); }
+.gd-card.szcard {
+  background: linear-gradient(135deg, #fff5eb, #fdf0dd);
+  border-color: var(--crimson);
+}
+.gd-ctop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.gd-cname {
+  font-family: var(--serif);
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gd-badge {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--crimson);
+  background: rgba(158,27,44,.09);
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.gd-csub {
+  font-size: 11.5px;
+  color: var(--sub);
+  line-height: 1.38;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.gd-cmeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: #8c6d46;
+  margin-top: auto;
+  padding-top: 3px;
+}
+.gd-cmeta span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gd-cmeta b { color: var(--crimson); font-weight: 600; white-space: nowrap; flex-shrink: 0; }
+
+/* Leaflet vector labels for Province & City District maps */
+.gdcity-lab { pointer-events: none !important; }
+.gdcity-lab span {
+  display: inline-block;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #4a2e1a;
+  text-shadow: 0 0 3px #fbf5e8, 0 0 5px #fbf5e8, 0 1px 2px #fbf5e8;
+  padding: 1px 4px;
+  border-radius: 6px;
+}
+.gdcity-lab.sz span {
+  color: #fff;
+  background: var(--crimson);
+  text-shadow: none;
+  padding: 2px 7px;
+  border-radius: 999px;
+  box-shadow: 0 2px 6px rgba(158,27,44,.35);
+}
+.gdcity-lab small {
+  font-size: 10px;
+  font-weight: 600;
+  opacity: .82;
+  margin-left: 2px;
+}
+.gddist-lab { pointer-events: none !important; }
+.gddist-lab span {
+  display: inline-block;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 700;
+  color: #3a2414;
+  background: rgba(255,252,244,.86);
+  border: 1px solid rgba(180,145,85,.45);
+  padding: 2px 7px;
+  border-radius: 999px;
+  box-shadow: 0 1px 4px rgba(40,20,5,.12);
+}
+.gddist-lab em {
+  font-style: normal;
+  color: var(--crimson);
+  margin-left: 3px;
+  font-size: 11px;
+}
+
+/* Loading toast inside citylayer */
+.gd-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 600;
+  background: rgba(246,236,216,.86);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--serif);
+  font-size: 17px;
+  color: var(--crimson);
+}
+.gd-loading.on { display: flex; }
+
+/* Hide illustration toggle button on GD districts (map + list only) */
+.mtog.gdonly button[data-m="illu"] { display: none; }
+
+/* High-craft category gradient covers for spots without local webp photos */
+.ph.gdcat {
+  width: 100%;
+  height: 100%;
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #fff;
+  text-shadow: 0 2px 8px rgba(0,0,0,.25);
+  padding: 14px;
+  text-align: center;
+}
+.ph.gdcat .e { font-size: 36px; line-height: 1; }
+.ph.gdcat .t { font-family: var(--serif); font-size: 15px; font-weight: 700; letter-spacing: .04em; }
+.ph.gdcat .c { font-size: 11px; background: rgba(255,255,255,.22); padding: 2px 9px; border-radius: 999px; }
+.dth .ph.gdcat { min-height: 0; padding: 4px; gap: 2px; }
+.dth .ph.gdcat .e { font-size: 22px; }
+.dth .ph.gdcat .t, .dth .ph.gdcat .c { display: none; }
+
+.ph.gdcat-park, .ph.gdcat-greenway { background: linear-gradient(135deg, #4f9458, #83b876); }
+.ph.gdcat-country_park { background: linear-gradient(135deg, #2f7048, #60a372); }
+.ph.gdcat-beach, .ph.gdcat-water_park { background: linear-gradient(135deg, #2784b5, #5cc1d6); }
+.ph.gdcat-museum { background: linear-gradient(135deg, #6e529e, #a084cc); }
+.ph.gdcat-science, .ph.gdcat-library, .ph.gdcat-bookstore { background: linear-gradient(135deg, #3566b8, #6ea0e6); }
+.ph.gdcat-heritage { background: linear-gradient(135deg, #9c5d2c, #cfa05e); }
+.ph.gdcat-theme_park, .ph.gdcat-indoor_play { background: linear-gradient(135deg, #c73c7e, #ee82a8); }
+.ph.gdcat-playground { background: linear-gradient(135deg, #d96f29, #f5ad5b); }
+.ph.gdcat-zoo { background: linear-gradient(135deg, #bf7e1e, #e8b854); }
+.ph.gdcat-wetland, .ph.gdcat-creek { background: linear-gradient(135deg, #2d8784, #63bab0); }
+.ph.gdcat-farm { background: linear-gradient(135deg, #c4524c, #eb8d7c); }
+.ph.gdcat-campsite { background: linear-gradient(135deg, #5d7830, #98b35b); }
+.ph.gdcat-square { background: linear-gradient(135deg, #7d7352, #b3a77d); }
+
+/* Desktop side-by-side split for Province & City explorers */
+@media (min-width: 820px) {
+  .gd-body { flex-direction: row; }
+  .gd-mapwrap { flex: 1 1 auto; height: 100%; }
+  .gd-listwrap {

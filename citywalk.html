@@ -6,10 +6,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#2a1a12">
+<link rel="icon" href="data:,">
 <title>深圳亲子漫游记 · Lucas 的 Citywalk</title>
 <link rel="preload" as="image" href="citywalk-assets/scenes/world-sz.webp?v=8">
 <link rel="stylesheet" href="citywalk-assets/leaflet.css?v=1">
-<link rel="stylesheet" href="citywalk-assets/citywalk.css?v=11">
+<link rel="stylesheet" href="citywalk-assets/citywalk.css?v=12">
+<link rel="stylesheet" href="citywalk-assets/gd-ui.css?v=2">
 </head>
 <body>
 <div id="world" class="layer on">
@@ -19,13 +21,45 @@
   <div class="sub" id="wsub">点一个地方，带 Lucas 出发</div>
   <div class="wx" id="wx" hidden></div>
   <div class="dock">
-    <div class="switch" id="sw"><button data-v="sz" class="on">深圳</button><button data-v="near">周边</button></div>
+    <div class="switch" id="sw"><button data-v="sz" class="on">深圳</button><button data-v="near">广东及周边</button></div>
     <button class="glassbtn primary" id="dice"><span class="die">🎲</span>随机启程</button>
     <button class="glassbtn round" id="infoBtn" aria-label="出发前须知">ⅰ</button>
     <button class="glassbtn round" id="jBtn" aria-label="Lucas 的游记">📔</button>
   </div>
   <div class="farrow" id="far"></div>
   <div class="panhint" id="panhint">← 左右拖动看全图 →</div>
+</div>
+<div id="gdlayer" class="layer">
+  <div class="gd-top">
+    <div class="gd-head">
+      <button class="gd-back" id="gdBackBtn">‹ 深圳地图</button>
+      <div class="gd-titlebox">
+        <h2>广东及周边亲子漫游图</h2>
+        <p id="gdSub">加载广东 21 市及港澳数据中…</p>
+      </div>
+    </div>
+    <div class="gd-pills" id="gdPills"></div>
+  </div>
+  <div class="gd-body">
+    <div class="gd-mapwrap"><div id="gdmap"></div><div class="gd-map-hint">点地图上的城市或右侧卡片看分区与街道地图</div></div>
+    <div class="gd-listwrap"><div class="gd-grid" id="gdGrid"></div></div>
+  </div>
+</div>
+<div id="citylayer" class="layer">
+  <div class="gd-loading" id="cityLoading">正在加载城市分区与街道地图…</div>
+  <div class="gd-top">
+    <div class="gd-head">
+      <button class="gd-back" id="cityBackBtn">‹ 广东地图</button>
+      <div class="gd-titlebox">
+        <h2 id="cityTitle">城市分区</h2>
+        <p id="citySub"></p>
+      </div>
+    </div>
+  </div>
+  <div class="gd-body">
+    <div class="gd-mapwrap"><div id="citymap"></div><div class="gd-map-hint">点任意分区，进入和深圳一样的街道小地图</div></div>
+    <div class="gd-listwrap"><div class="gd-grid" id="cityGrid"></div></div>
+  </div>
 </div>
 <div id="scene" class="layer">
   <div class="stage" id="sstage"><div class="kb push"><img class="bg" id="simg" alt=""><div class="tags" id="stags"></div></div></div>
@@ -50,7 +84,8 @@
 <div id="lightbox"><button class="mx" id="lbx">✕</button><img id="lbimg" alt=""><div class="lbcap" id="lbcap"></div></div>
 <script src="citywalk-assets/leaflet.js?v=1"></script>
 <script src="citywalk-assets/data.js?v=11"></script>
-<script src="citywalk-assets/citywalk.js?v=11"></script>
+<script src="citywalk-assets/citywalk.js?v=13"></script>
+<script src="citywalk-assets/gd-ui.js?v=1"></script>
 <script src="citywalk-assets/journal-auth.js?v=11"></script>
 <script src="citywalk-assets/journal.js?v=11"></script>
 </body>
