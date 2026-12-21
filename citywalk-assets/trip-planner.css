@@ -563,3 +563,8 @@ button, a { touch-action: manipulation; }
   #gdlayer .cw-map-reset, #citylayer .cw-map-reset { left: 10px; bottom: auto; top: 10px; }
 }
 @media (max-width: 767px) { #worldReset { top: 42%; bottom: auto; } }
+
+/* v7: 手机端华南/城市页整体下移到天气条下方后，顶部不再重复留白 */
+@media (max-width: 767px) {
+  body.has-wxbar #gdlayer .gd-top, body.has-wxbar #citylayer .gd-top { padding-top: 8px; }
+}

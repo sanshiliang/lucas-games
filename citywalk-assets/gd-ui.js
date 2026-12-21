@@ -95,6 +95,129 @@ function initGdMap(){
   L.control.zoom({position:'bottomright',zoomInText:'＋',zoomOutText:'－'}).addTo(gdMap);
 }
 
+
+/* ===== v7: 露营详情弹层（原地弹出，不离开当前露营页） + 新手贴士折叠 + 手机端收起地图 ===== */
+var gdFitSeq=0, gdLastFitKey='';
+var tipsOpen=false;
+function findCamp(id){var a=getAllCamps();for(var i=0;i<a.length;i++){if(a[i].id===id)return a[i]}return null}
+
+var TIPS=[
+  ['⛺ 先选配套齐全的营地','第一次带娃过夜，优先选有冲水卫生间、热水淋浴、车能开到营位旁的营地，省心很多。'],
+  ['🌤️ 看天气和风','出发前看未来两天天气；下雨、大风或雷暴天不建议帐篷过夜，可改木屋/房车或延期。'],
+  ['🦟 防蚊防晒防潮','带驱蚊液、长袖长裤、防晒霜；地面铺防潮垫，海边夜里湿气重，多备一条毯子。'],
+  ['🔦 照明与安全','头灯/营地灯人手一个，孩子天黑后不离开视线；远离水边和陡坡扎营。'],
+  ['🔥 用火规定','很多公园禁止明火，用卡式炉前先确认营地规定；离开前带走所有垃圾。'],
+  ['🆓 免费·小众营地','多为公园或海滩，设施简单，建议先白天去踩点，确认能否过夜和是否需要预约。']
+];
+function tipsHtml(){
+  return '<div class="gd-tips'+(tipsOpen?' open':'')+'">'+
+    '<button type="button" class="gd-tips-tog" aria-expanded="'+(tipsOpen?'true':'false')+'">📖 新手过夜贴士 <span class="gd-tips-arr">'+(tipsOpen?'▴':'▾')+'</span></button>'+
+    '<div class="gd-tips-body">'+TIPS.map(function(t){return '<div class="gd-tips-item"><b>'+esc(t[0])+'</b><span>'+esc(t[1])+'</span></div>'}).join('')+'</div></div>';
+}
+function bindTips(grid){
+  var t=grid.querySelector('.gd-tips-tog'); if(!t)return;
+  t.onclick=function(e){
+    e.stopPropagation();
+    tipsOpen=!tipsOpen;
+    var box=t.parentNode; box.classList.toggle('open',tipsOpen);
+    t.setAttribute('aria-expanded',tipsOpen?'true':'false');
+    t.querySelector('.gd-tips-arr').textContent=tipsOpen?'▴':'▾';
+  };
+}
+function bindCampCards(grid){
+  [].forEach.call(grid.querySelectorAll('.camp-card'),function(card){
+    card.onclick=function(e){
+      if(e.target.closest&&e.target.closest('button[data-plancamp]'))return;
+      openCampDetail(card.getAttribute('data-campid'));
+    };
+  });
+  [].forEach.call(grid.querySelectorAll('button[data-detailcamp]'),function(b){
+    b.onclick=function(e){e.stopPropagation();openCampDetail(b.getAttribute('data-detailcamp'))};
+  });
+}
+
+function campAreaLabel(c){
+  return {sz_near:'深圳及1.5h周边',gd_more:'广清佛周边',west_gd:'粤西湛茂',hn_gx:'海南·广西'}[c.area]||'';
+}
+function ensureCampSheet(){
+  var sh=$('campSheet'); if(sh)return sh;
+  sh=document.createElement('div'); sh.id='campSheet'; sh.className='camp-sheet';
+  sh.setAttribute('role','dialog'); sh.setAttribute('aria-modal','true');
+  sh.innerHTML='<div class="cs-mask"></div><div class="cs-panel"><button type="button" class="cs-close" aria-label="关闭">✕</button><div class="cs-body"></div></div>';
+  document.body.appendChild(sh);
+  sh.querySelector('.cs-mask').onclick=closeCampDetail;
+  sh.querySelector('.cs-close').onclick=closeCampDetail;
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&sh.classList.contains('on'))closeCampDetail()});
+  return sh;
+}
+function openCampDetail(id){
+  var c=findCamp(id); if(!c)return;
+  var sh=ensureCampSheet();
+  var bCls=c.priceType==='free'?'free':(c.priceType==='low'?'low':'paid');
+  var dist=window.CWLOC&&CWLOC.format?CWLOC.format(c):('📍 距你约 '+distKm(c.lat,c.lng,0)+' 公里');
+  var area=campAreaLabel(c);
+  var fac=[
+    ['🚻 卫生间',c.toilet],['🚿 水源/淋浴',c.water],['🚗 车到营位',c.carAccess],['🔥 明火/卡式炉',c.fireRule],
+    ['💰 费用',c.cost],['🌱 地面',c.surface]
+  ].filter(function(x){return !!x[1]}).map(function(x){return '<div class="cs-fac"><b>'+x[0]+'</b><span>'+esc(x[1])+'</span></div>'}).join('');
+  sh.querySelector('.cs-body').innerHTML=
+    '<div class="cs-img"><img src="citywalk-assets/img/gd/'+esc(c.id)+'.webp?v=4" alt="'+esc(c.name)+'" onerror="this.parentNode.classList.add(\'noimg\');this.remove()"><span class="cw-camp-badge '+bCls+' ov">⛺ '+esc(c.priceLabel||c.level)+'</span></div>'+
+    '<h3 class="cs-name">'+esc(c.name)+'</h3>'+
+    '<div class="cs-meta"><span class="cs-chip">📍 '+esc(c.city)+(area?' · '+esc(area):'')+'</span>'+(c.level?'<span class="cs-chip">'+esc(c.level)+'</span>':'')+'</div>'+
+    '<div class="cs-dist">'+esc(dist)+'</div>'+
+    (c.play?'<p class="cs-play">'+esc(c.play)+'</p>':'')+
+    '<div class="cs-facs">'+fac+'</div>'+
+    ((c.facilities&&c.facilities.length)?'<div class="cs-tags">'+c.facilities.map(function(f){return '<span>'+esc(f)+'</span>'}).join('')+'</div>':'')+
+    (c.beginnerReason?'<div class="cs-why">✨ <b>适合新手过夜：</b>'+esc(c.beginnerReason)+'</div>':'')+
+    (c.tips?'<div class="cs-tip">💡 <b>避坑贴士：</b>'+esc(c.tips)+'</div>':'')+
+    '<div class="cs-actions">'+
+      '<button type="button" class="cs-btn pri" data-cs-plan="'+esc(c.id)+'">✨ 生成 2天1夜露营攻略</button>'+
+      '<button type="button" class="cs-btn" data-cs-go="'+esc(c.id)+'">🗺️ 去该区街道地图看周边</button>'+
+    '</div>';
+  sh.querySelector('.cs-panel').scrollTop=0;
+  sh.querySelector('[data-cs-plan]').onclick=function(){
+    closeCampDetail();
+    if(window.CWTP&&window.CWTP.planForCamp)window.CWTP.planForCamp(c.id);
+  };
+  sh.querySelector('[data-cs-go]').onclick=function(){
+    closeCampDetail();
+    jumpToCampSpot(c);
+  };
+  sh.classList.add('on');
+  document.body.classList.add('camp-sheet-open');
+}
+function closeCampDetail(){
+  var sh=$('campSheet'); if(sh)sh.classList.remove('on');
+  document.body.classList.remove('camp-sheet-open');
+}
+
+function ensureMapToggle(wrapSel, layerId, getMap){
+  var wrap=document.querySelector(wrapSel); if(!wrap||wrap.querySelector('.gd-map-toggle'))return;
+  var b=document.createElement('button'); b.type='button'; b.className='gd-map-toggle';
+  var layer=$(layerId);
+  function sync(){var col=layer.classList.contains('map-collapsed');b.textContent=col?'🗺️ 展开地图 ▾':'🗺️ 收起地图 ▴';b.setAttribute('aria-expanded',col?'false':'true')}
+  sync();
+  if(window.L){L.DomEvent.disableClickPropagation(b);L.DomEvent.disableScrollPropagation(b)}
+  b.onclick=function(e){
+    e.stopPropagation();
+    layer.classList.toggle('map-collapsed');
+    sync();
+    var m=getMap();
+    setTimeout(function(){ if(m&&!layer.classList.contains('map-collapsed')){m.invalidateSize();var iv=layerId==='gdlayer'?gdInit:cityInit; if(iv)m.setView(iv.c,iv.z,{animate:false});} },60);
+  };
+  wrap.appendChild(b);
+}
+function gdMapHint(){
+  ensureMapToggle('#gdlayer .gd-mapwrap','gdlayer',function(){return gdMap});
+  var h=document.querySelector('#gdlayer .gd-map-hint');
+  if(h)h.textContent=gdRegion==='camp'?'点 ⛺ 营地标记看详情，不会离开露营页':'点地图上的城市或下方卡片看分区与街道地图';
+}
+function cityMapHint(){
+  ensureMapToggle('#citylayer .gd-mapwrap','citylayer',function(){return cityMap});
+  var h=document.querySelector('#citylayer .gd-map-hint');
+  if(h)h.textContent=cityCampMode!=='off'?'点 ⛺ 营地标记看详情，不会离开露营页':'点任意分区，进入和深圳一样的街道小地图';
+}
+
 function jumpToCampSpot(c){
   if(c.cid==='sz'){
     $('gdlayer').classList.remove('on');
@@ -148,7 +271,7 @@ function campCardHtml(c){
       '<div class="gd-cmeta">'+
         '<span>📍 距你约 '+km+' km</span>'+
         '<div class="gd-cbtns">'+
-          '<button class="gd-mini" data-jumpcamp="'+esc(c.id)+'">🗺 地图点位</button>'+
+          '<button class="gd-mini" data-detailcamp="'+esc(c.id)+'">⛺ 营地详情</button>'+
           '<button class="gd-mini pri" data-plancamp="'+esc(c.id)+'">📕 2天1夜攻略</button>'+
         '</div>'+
       '</div>'+
@@ -236,7 +359,7 @@ function renderGdLayer(){
         })
       }).addTo(gdCampPins);
       m.bindTooltip(esc(c.name)+' · '+esc(c.priceLabel),{direction:'top',offset:[0,-10]});
-      m.on('click',function(){jumpToCampSpot(c)});
+      m.on('click',function(e){if(e&&e.originalEvent)L.DomEvent.stop(e.originalEvent);openCampDetail(c.id)});
       bounds.extend([c.lat,c.lng]);
     });
     var subBar='<div class="gd-camp-bar">'+
@@ -254,12 +377,11 @@ function renderGdLayer(){
         '<button data-carea="hn_gx" class="'+(campArea==='hn_gx'?'on':'')+'">海南·广西</button>'+
       '</div>'+
     '</div>';
-    grid.innerHTML=subBar+(shown.length?shown.map(campCardHtml).join(''):'<div class="gd-empty">该条件下暂无营地，切换其他筛选试试</div>');
+    grid.innerHTML=tipsHtml()+subBar+(shown.length?shown.map(campCardHtml).join(''):'<div class="gd-empty">该条件下暂无营地，切换其他筛选试试</div>');
+    bindTips(grid);
     [].forEach.call(grid.querySelectorAll('button[data-csub]'),function(b){b.onclick=function(){campSub=b.getAttribute('data-csub');renderGdLayer()}});
-    [].forEach.call(grid.querySelectorAll('button[data-carea]'),function(b){b.onclick=function(){campArea=b.getAttribute('data-carea');renderGdLayer()}});
-    [].forEach.call(grid.querySelectorAll('button[data-jumpcamp]'),function(b){
-      b.onclick=function(e){e.stopPropagation();var id=b.getAttribute('data-jumpcamp');var c=allCamps.filter(function(x){return x.id===id})[0];if(c)jumpToCampSpot(c)};
-    });
+    [].forEach.call(grid.querySelectorAll('button[data-carea]'),function(b){b.onclick=function(e){e.stopPropagation();campArea=b.getAttribute('data-carea');gdFitSeq++;renderGdLayer()}});
+    bindCampCards(grid);
     [].forEach.call(grid.querySelectorAll('button[data-plancamp]'),function(b){
       b.onclick=function(e){e.stopPropagation();if(window.CWTP&&window.CWTP.planForCamp)window.CWTP.planForCamp(b.getAttribute('data-plancamp'))};
     });
@@ -301,11 +423,16 @@ function renderGdLayer(){
   if(!bounds.isValid()){
     allIds.forEach(function(cid){var g=INDEX.geo[cid];if(g&&g.r)g.r.forEach(function(r){r.forEach(function(pt){bounds.extend(pt)})})});
   }
+  var fitSeq=++gdFitSeq;
+  var fitKey=[gdRegion,isCampView?campSub:'',isCampView?campArea:''].join('|');
   setTimeout(function(){
+    if(fitSeq!==gdFitSeq)return; // 已被更新的筛选取代，丢弃旧的缩放
     gdMap.invalidateSize();
-    if(bounds.isValid()) gdMap.fitBounds(bounds,{padding:[18,18],animate:true,duration:0.4});
+    if(bounds.isValid()) gdMap.fitBounds(bounds,{padding:[18,18],animate:fitKey!==gdLastFitKey,duration:0.4});
+    gdLastFitKey=fitKey;
     rememberInit(gdMap,'gd');
   },50);
+  gdMapHint();
 }
 
 function openGdLayer(){
@@ -398,7 +525,7 @@ function renderCityLayer(c){
     }).addTo(cityPolys);
     p.on('mouseover',function(){this.setStyle({fillColor:'#f3b6b0',color:'#9e1b2c',weight:2.2});this.bringToFront()});
     p.on('mouseout',function(){this.setStyle({fillColor:fill,color:'#b89552',weight:1.4})});
-    p.on('click',function(){enterGdDistrict(c.id, d.id)});
+    p.on('click',function(e){if(cityCampMode!=='off'){if(e&&e.originalEvent)L.DomEvent.stopPropagation(e.originalEvent);return}enterGdDistrict(c.id, d.id)});
     st.o.forEach(function(ring){ring.forEach(function(pt){bounds.extend(pt)})});
     L.marker(st.c||d.c,{
       icon:L.divIcon({
@@ -419,12 +546,11 @@ function renderCityLayer(c){
         icon:L.divIcon({className:'gdcamp-pin '+cls,html:'<div>⛺</div>',iconSize:[30,30],iconAnchor:[15,15]})
       }).addTo(cityCampPins);
       m.bindTooltip(esc(cm.name)+' · '+esc(cm.priceLabel),{direction:'top',offset:[0,-10]});
-      m.on('click',function(){jumpToCampSpot(cm)});
+      m.on('click',function(e){if(e&&e.originalEvent)L.DomEvent.stop(e.originalEvent);openCampDetail(cm.id)});
     });
-    grid.innerHTML=shown.length?shown.map(campCardHtml).join(''):'<div class="gd-empty">该筛选下暂无露营地</div>';
-    [].forEach.call(grid.querySelectorAll('button[data-jumpcamp]'),function(b){
-      b.onclick=function(e){e.stopPropagation();var id=b.getAttribute('data-jumpcamp');var cm=cityCamps.filter(function(x){return x.id===id})[0];if(cm)jumpToCampSpot(cm)};
-    });
+    grid.innerHTML=tipsHtml()+(shown.length?shown.map(campCardHtml).join(''):'<div class="gd-empty">该筛选下暂无露营地</div>');
+    bindTips(grid);
+    bindCampCards(grid);
     [].forEach.call(grid.querySelectorAll('button[data-plancamp]'),function(b){
       b.onclick=function(e){e.stopPropagation();if(window.CWTP&&window.CWTP.planForCamp)window.CWTP.planForCamp(b.getAttribute('data-plancamp'))};
     });
@@ -448,6 +574,7 @@ function renderCityLayer(c){
     if(bounds.isValid()) cityMap.fitBounds(bounds,{padding:[22,22],animate:false});
     rememberInit(cityMap,'city');
   },50);
+  cityMapHint();
 }
 
 function enterGdDistrict(cid, did){
@@ -492,6 +619,9 @@ window.CWGD={
   openCity:openCity,
   openCamps:openCamps,
   jumpToCampSpot:jumpToCampSpot,
+  openCampDetail:openCampDetail,
+  closeCampDetail:closeCampDetail,
+  state:function(){return {gdRegion:gdRegion,campSub:campSub,campArea:campArea,cityCampMode:cityCampMode}},
   getDistrict:function(did){return DIST_MAP[did]||null},
   activeCity:function(){return activeCity},
   backFromDistrict:function(did){
