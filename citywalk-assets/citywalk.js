@@ -1,5 +1,67 @@
 (function(){
 'use strict';
+
+/* ---------- 实时地理位置（替换固定默认起点，仅本地计算距离，不上传） ---------- */
+window.CWLOC = (function(){
+  var DEFAULT_POS = { lat: 22.69, lng: 113.82, label: '默认起点（深圳宝安）', isGeo: false };
+  var pos = { lat: DEFAULT_POS.lat, lng: DEFAULT_POS.lng, label: DEFAULT_POS.label, isGeo: false };
+  try {
+    var saved = JSON.parse(localStorage.getItem('cw_user_pos_v1') || 'null');
+    if (saved && typeof saved.lat === 'number' && typeof saved.lng === 'number') {
+      pos = { lat: saved.lat, lng: saved.lng, label: saved.label || '当前位置', isGeo: !!saved.isGeo };
+    }
+  } catch (e) {}
+  function hav(la1, ln1, la2, ln2) {
+    var R = 6371, r = Math.PI / 180;
+    var dp = (la2 - la1) * r, dl = (ln2 - ln1) * r;
+    var a = Math.sin(dp/2)*Math.sin(dp/2) + Math.cos(la1*r)*Math.cos(la2*r)*Math.sin(dl/2)*Math.sin(dl/2);
+    return 2 * R * Math.asin(Math.sqrt(a));
+  }
+  function calc(lat, lng, fallbackH) {
+    if (lat != null && lng != null) {
+      var km = Math.round(hav(pos.lat, pos.lng, lat, lng) * 1.28 * 10) / 10;
+      var min = km < 25 ? Math.max(10, Math.round(km / 40 * 60)) : (km < 80 ? Math.round(km / 58 * 60) : Math.round(km / 72 * 60));
+      return { km: km, min: min, isGeo: pos.isGeo };
+    }
+    if (fallbackH && fallbackH.km != null) return { km: fallbackH.km, min: fallbackH.min || 30, isGeo: false };
+    return null;
+  }
+  function format(s) {
+    var c = calc(s && s.lat, s && s.lng, s && s.h);
+    if (!c) return '';
+    var kmTxt = c.km >= 100 ? Math.round(c.km) : c.km;
+    var t;
+    if (c.km > 400) t = '路程较远，建议高铁/飞机';
+    else {
+      var m = c.min;
+      t = '车程约 ' + (m >= 60 ? Math.floor(m/60) + ' 小时' + (m%60 ? (m%60) + ' 分钟' : '') : m + ' 分钟');
+    }
+    return '📍 距你约 ' + kmTxt + ' 公里 · ' + t + (c.isGeo ? '' : '（默认起点）');
+  }
+  function emit() {
+    try { window.dispatchEvent(new CustomEvent('cw:locchange', { detail: pos })); } catch (e) {}
+  }
+  function locate(cb) {
+    if (!navigator.geolocation) { if (cb) cb(pos, false); return; }
+    navigator.geolocation.getCurrentPosition(function(p) {
+      pos = { lat: p.coords.latitude, lng: p.coords.longitude, label: '当前位置', isGeo: true };
+      try { localStorage.setItem('cw_user_pos_v1', JSON.stringify(pos)); } catch (e) {}
+      emit();
+      if (cb) cb(pos, true);
+    }, function() {
+      if (cb) cb(pos, false);
+    }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 });
+  }
+  setTimeout(function(){ locate(); }, 350);
+  return {
+    get: function(){ return pos; },
+    calc: calc,
+    km: function(s){ var c = calc(s && s.lat, s && s.lng, s && s.h); return c ? c.km : 9999; },
+    format: format,
+    locate: locate
+  };
+})();
+
 var D=window.CW, IMG={}; D.IMG.forEach(function(k){IMG[k]=1});
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
@@ -91,7 +153,7 @@ function setView(v){
   setTimeout(function(){
     $('wimg').src='citywalk-assets/scenes/'+(v==='sz'?'world-sz':'world-near')+'.webp'+V;
     $('wtitle').textContent=v==='sz'?'深圳亲子漫游记':'周边漫游记';
-    $('wsub').textContent=v==='sz'?'点一个地方，带 Lucas 出发':'深圳出发 · 周末去更远的地方';
+    $('wsub').textContent=v==='sz'?'点一个地方，带 Lucas 出发':'华南亲子漫游 · 周末去更远的地方';
     buildWorld(); ws.layout(); fitWorld(); setTimeout(fitWorld,350); setTimeout(fitWorld,1200);
     var done=function(){$('fade').style.opacity=0};
     if($('wimg').decode)$('wimg').decode().then(done,done);else setTimeout(done,300);
@@ -187,7 +249,32 @@ var CATI={park:'🌳',playground:'🛝',country_park:'⛰️',greenway:'🚴',be
 function amap(s){if(!s.lat||!s.lng)return '';var r=s.rating?' <span class="rt">⭐'+s.rating+'</span>':'';var n=s.name.split(/[（(]/)[0],a=' data-n="'+esc(n)+'" data-lat="'+s.lat+'" data-lng="'+s.lng+'"';return '<span class="amrow"><a class="amapbtn" data-am="view"'+a+' href="https://uri.amap.com/marker?position='+s.lng+','+s.lat+'&name='+encodeURIComponent(n)+'&callnative=1" target="_blank" rel="noopener">📍 高德查看'+r+'</a><a class="amapbtn nav" data-am="nav"'+a+' href="https://uri.amap.com/navigation?to='+s.lng+','+s.lat+','+encodeURIComponent(n)+'&mode=car&callnative=1" target="_blank" rel="noopener">🧭 导航去</a></span>'}
 document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a.amapbtn[data-am]');if(!a)return;var ua=navigator.userAgent||'',ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),and=/Android/.test(ua);if(!ios&&!and)return;e.preventDefault();var n=encodeURIComponent(a.dataset.n),la=a.dataset.lat,lo=a.dataset.lng,nav=a.dataset.am==='nav',sc;if(ios)sc=nav?'iosamap://path?sourceApplication=lucas&dname='+n+'&dlat='+la+'&dlon='+lo+'&dev=0&t=0':'iosamap://viewMap?sourceApplication=lucas&poiname='+n+'&lat='+la+'&lon='+lo+'&dev=0';else sc=nav?'androidamap://route?sourceApplication=lucas&dname='+n+'&dlat='+la+'&dlon='+lo+'&dev=0&t=0':'androidamap://viewMap?sourceApplication=lucas&poiname='+n+'&lat='+la+'&lon='+lo+'&dev=0';var left=false,web=a.href;function h(){if(document.visibilityState==='hidden')left=true}document.addEventListener('visibilitychange',h);window.addEventListener('pagehide',function(){left=true},{once:true});window.addEventListener('blur',function(){left=true},{once:true});window.__amapLast=sc;location.href=sc;setTimeout(function(){document.removeEventListener('visibilitychange',h);if(!left&&document.visibilityState==='visible')location.href=web},1500)},true);
 function gal(s,lazy){var n=((D.EX||{})[s.id])||0;if(!n)return photo(s.id,s,lazy);var h='<div class="gal">'+'<div class="gi">'+photo(s.id,s,lazy)+'</div>';for(var i=2;i<=n+1;i++)h+='<div class="gi"><img src="citywalk-assets/img/'+s.id+'_'+i+'.webp?v=2" loading="lazy" decoding="async" alt="'+esc(s.name)+'" onerror="this.parentNode.remove()"></div>';return h+'</div><span class="gcnt">1/'+(n+1)+' · 左右滑动</span>'}
-function hline(s){var h=s.h;if(!h)return '';var t;if(h.km>400)t='路程较远，建议高铁/飞机';else{var m=h.min;t='开车约 '+(m>=60?Math.floor(m/60)+' 小时'+(m%60?(m%60)+' 分钟':''):m+' 分钟')}return '🏠 从家出发 约 '+(h.km>=100?Math.round(h.km):h.km)+' 公里 · '+t+(h.src==='est'?'（直线估算）':'')+(h.area?'（到该区域中心）':'')}
+
+function campBlock(s){
+  var c = s && s.camp;
+  if(!c) return '';
+  var badgeCls = c.priceType==='free' ? 'free' : (c.priceType==='low' ? 'low' : 'paid');
+  return '<div class="cw-camp-box">'+
+    '<div class="cw-camp-head"><span class="cw-camp-badge '+badgeCls+'">⛺ '+esc(c.priceLabel||c.level||'过夜露营')+'</span>'+(c.source?'<span class="cw-camp-src">'+esc(c.source)+'</span>':'')+'</div>'+
+    '<div class="cw-camp-grid">'+
+      '<div><b>💰 费用：</b>'+esc(c.cost||'')+'</div>'+
+      '<div><b>🚻 卫生间：</b>'+esc(c.toilet||'')+'</div>'+
+      '<div><b>🚿 水源/淋浴：</b>'+esc(c.water||'')+'</div>'+
+      '<div><b>🚗 车到营位：</b>'+esc(c.carAccess||'')+'</div>'+
+      '<div><b>🔥 明火/卡式炉：</b>'+esc(c.fireRule||'')+'</div>'+
+    '</div>'+
+    (c.beginnerReason?'<div class="cw-camp-why">✨ <b>适合新手过夜：</b>'+esc(c.beginnerReason)+'</div>':'')+
+    (c.tips?'<div class="cw-camp-tip">💡 <b>避坑贴士：</b>'+esc(c.tips)+'</div>':'')+
+    '<button class="cw-camp-planbtn" data-campplan="'+esc(s.id)+'">📕 一键生成 2天1夜露营攻略</button>'+
+  '</div>';
+}
+document.addEventListener('click',function(e){
+  var b=e.target.closest&&e.target.closest('button[data-campplan]');
+  if(!b)return;
+  if(window.CWTP&&window.CWTP.planForCamp) window.CWTP.planForCamp(b.getAttribute('data-campplan'));
+});
+
+function hline(s){return window.CWLOC?window.CWLOC.format(s):''}
 function hshort(s){var h=s.h;if(!h)return '';return '🏠 约 '+(h.km>=100?Math.round(h.km):h.km)+' 公里'+(h.km>400?'':' · '+(h.min>=60?Math.floor(h.min/60)+'小时'+(h.min%60?h.min%60+'分':''):h.min+'分钟'))}
 function photo(id,s,lazy){var rel=(s&&s.img)?s.img:(IMG[id]?(((D.AL||{})[id]||id)+'.webp'):'');if(!rel){var c=(window.catOf?window.catOf(s):(s.cat||'park'));return '<div class="ph gdcat gdcat-'+c+'"><span class="e">'+(CATI[c]||emo(s))+'</span><span class="t">'+esc(s.name.split(/[（(]/)[0])+'</span>'+(s.catL?'<span class="c">'+esc(s.catL)+'</span>':'')+'</div>'}var fb='<div class=ph><span class=e>📷</span></div>';return '<img src="citywalk-assets/img/'+rel+'?v=3" alt="'+esc(s.name)+'"'+(lazy?' loading="lazy"':'')+' decoding="async" onerror="this.parentNode.innerHTML=\''+fb+'\'">'+((D.PH||{})[id]==='sim'?'<span class="simtag">示意图</span>':'')}
 function pcredit(id){var W=(D.WEB||{})[id];if(W&&W.length){var ss=[],o=[];W.forEach(function(w){if(ss.indexOf(w.s)<0){ss.push(w.s);o.push(w.p?'<a href="'+esc(w.p)+'" target="_blank" rel="noopener">'+esc(w.s)+'</a>':esc(w.s))}});return '<div class="phc">📷 图源：'+o.slice(0,3).join(' · ')+'</div>'}var fid=(D.AL||{})[id]||id;var c=D.CREDITS[fid];if(!c)return '';var sim=(D.PH||{})[id]==='sim';return '<div class="phc">'+(sim?'<b>示意图</b>：同类场所/附近的实景，不是这个地方本身 · ':'')+'📷 '+esc((c.artist||'佚名').slice(0,40))+' · '+esc(c.license)+' · <a href="'+esc(c.page)+'" target="_blank" rel="noopener">原图</a></div>'}
@@ -235,7 +322,7 @@ function renderGuide(id){
   h+='<div class="sec"><h3>每个地方怎么玩 <small>'+spots.length+' 处</small></h3><button class="mapbtn allbtn2" id="allBtn2">📍 全部景点列表（可按类别筛选）</button>';
   spots.forEach(function(s){
     var tg=(s.tags||[]).map(function(t){return '<span>'+esc(t)+'</span>'}).join('');
-    h+='<div class="spot" id="sp-'+s.id+'"><div class="im">'+photo(s.id,s,true)+'<div class="tg">'+tg+'</div>'+(window.CWJ&&CWJ.badge?CWJ.badge(s.id):'')+'</div>'+pcredit(s.id)+'<div class="bx"><h4>'+esc(s.name)+(s.more?' <span class="nb">新</span>':'')+'</h4>'+((s.st||s.h)?'<div class="hline">'+(s.st?'📍 '+esc(s.st)+'街道':'')+(s.st&&s.h?'<br>':'')+(s.h?hline(s):'')+'</div>':'')+(window.CWJ?CWJ.section(s):'')+'<div class="arow">'+amap(s)+'</div>'+(s.more?'<div class="sbadges">'+(s.catL?'<span>'+(CATI[s.cat]||'')+' '+esc(s.catL)+'</span>':'')+(s.indoor?'<span>🏠 室内</span>':'')+(s.age?'<span>👶 '+esc(s.age)+'</span>':'')+(s.approx?'<span class="ap">≈ 位置为约</span>':'')+'</div>':'')+
+    h+='<div class="spot" id="sp-'+s.id+'"><div class="im">'+photo(s.id,s,true)+'<div class="tg">'+tg+'</div>'+(window.CWJ&&CWJ.badge?CWJ.badge(s.id):'')+'</div>'+pcredit(s.id)+'<div class="bx"><h4>'+esc(s.name)+(s.more?' <span class="nb">新</span>':'')+'</h4>'+((s.st||s.h)?'<div class="hline">'+(s.st&&!s.isCamp?'📍 '+esc(s.st)+'街道':'')+(s.st&&s.h?'<br>':'')+(s.h?hline(s):'')+'</div>':'')+(window.CWJ?CWJ.section(s):'')+'<div class="arow">'+amap(s)+'</div>'+(s.more?'<div class="sbadges">'+(s.catL?'<span>'+(CATI[s.cat]||'')+' '+esc(s.catL)+'</span>':'')+(s.indoor?'<span>🏠 室内</span>':'')+(s.age?'<span>👶 '+esc(s.age)+'</span>':'')+(s.approx?'<span class="ap">≈ 位置为约</span>':'')+'</div>':'')+
       '<div class="row"><span class="k">怎么玩</span><span>'+esc(s.play)+'</span></div>'+
       vblock(s)+
       (s.mission?'<div class="mribbon"><b>战队任务</b>　'+esc(s.mission)+'</div>':'')+
@@ -245,7 +332,7 @@ function renderGuide(id){
   if(a.extra&&a.extra.length)h+='<div class="sec"><h3>小贴士</h3><div class="info"><ul style="margin:0;padding-left:18px">'+a.extra.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul></div></div>';
   if(sz){var mine=a.name;h+='<div class="sec"><h3>下雨天 <small>室内去处</small></h3><div class="rain">'+D.RAIN.slice().sort(function(x,y){return (y[1]===mine)-(x[1]===mine)}).map(function(x){return '<div class="'+(x[1]===mine?'mine':'')+'"><span style="font-size:20px">🏛️</span><span>'+esc(x[0])+'<small>'+esc(x[1])+' · '+esc(x[2])+'</small></span></div>'}).join('')+'</div></div>'}
   else h+='<div class="sec"><h3>下雨天</h3><div class="info">这里大多在户外。下雨就改期，或者留在深圳去博物馆、图书馆（回到深圳地图，任一区攻略里都有雨天清单）。</div></div>';
-  h+='<div class="gfoot">开放时间、门票和预约规则会变，出发前查官方公众号。“来自你的小红书收藏”只摘录帖子原文写到的内容。攻略里的实景照片来自 Wikimedia Commons；标「示意图」的是同类场所或附近的实景，不是该地点本身；场景插画为 AI 生成的示意图；🏠 距离和时间是从家出发的路网估算（OSRM，不含堵车）；“Lucas 来过”的照片是 Lucas 的真实照片。<br><button id="crBtn">📷 照片来源与授权</button></div>';
+  h+='<div class="gfoot">开放时间、门票和预约规则会变，出发前查官方公众号。“来自你的小红书收藏”只摘录帖子原文写到的内容。攻略里的实景照片来自 Wikimedia Commons；标「示意图」的是同类场所或附近的实景，不是该地点本身；场景插画为 AI 生成的示意图；📍 距离和时间按当前实时位置估算（仅本地计算，不上传，不含堵车）；“Lucas 来过”的照片是 Lucas 的真实照片。<br><button id="crBtn">📷 照片来源与授权</button></div>';
   $('gscroll').innerHTML=h;$('gscroll').scrollTop=0;
   [].forEach.call($('gscroll').querySelectorAll('.tabs button'),function(b){b.onclick=function(){routeIdx=+b.getAttribute('data-r');var st=$('gscroll').scrollTop;renderGuide(id);$('gscroll').scrollTop=st}});
   [].forEach.call($('gscroll').querySelectorAll('.bi'),function(el){el.onclick=function(){el.classList.toggle('on');try{localStorage.setItem(el.getAttribute('data-k'),el.classList.contains('on')?'1':'0')}catch(e){}}});
@@ -284,7 +371,7 @@ function openDrawer(id){var o=areaOf(id||cur);if(!o)return;dcat='all';renderDraw
 function renderDrawer(id){var o=areaOf(id),a=o.a,spots=a.spots||[];
   $('dtitle').textContent=a.name.replace(/（.*?）/g,'')+' · 全部景点 '+spots.length+' 处';
   var cats=[];spots.forEach(function(s){var c=s.catL||(s.more?'其他':'精选');if(cats.indexOf(c)<0)cats.push(c)});
-  $('dcats').innerHTML='<button data-c="__near" class="near'+(dsort==='near'?' on':'')+'">🏠 离家近</button><button data-c="all" class="'+(dcat==='all'?'on':'')+'">全部</button>'+cats.map(function(c){return '<button data-c="'+esc(c)+'" class="'+(dcat===c?'on':'')+'">'+esc(c)+'</button>'}).join('');
+  $('dcats').innerHTML='<button data-c="__near" class="near'+(dsort==='near'?' on':'')+'">📍 离我近</button><button data-c="all" class="'+(dcat==='all'?'on':'')+'">全部</button>'+cats.map(function(c){return '<button data-c="'+esc(c)+'" class="'+(dcat===c?'on':'')+'">'+esc(c)+'</button>'}).join('');
   [].forEach.call($('dcats').querySelectorAll('button'),function(b){b.onclick=function(){var c=b.getAttribute('data-c');if(c==='__near'){dsort=dsort==='near'?'def':'near'}else dcat=c;renderDrawer(id)}});
   var list=spots.filter(function(s){return dcat==='all'||(s.catL||(s.more?'其他':'精选'))===dcat});
   if(dsort==='near')list=list.slice().sort(function(a,b){return (a.h?a.h.km:9999)-(b.h?b.h.km:9999)});
@@ -376,14 +463,14 @@ $('lbx').onclick=function(){$('lightbox').classList.remove('on')};$('lightbox').
     box.hidden=false;box.innerHTML='<div class="wxmain"><span class="wxi">'+p.icon+'</span><span class="wxt">'+Math.round(p.t)+'°</span><span class="wxl">'+esc(p.line)+'</span></div>'+(rec.length?'<div class="wxchips">'+rec.map(function(x){return '<button data-a="'+x.a+'" data-s="'+x.s+'">'+(CATI[x.cat]||'')+' '+esc(x.name)+(x.km<999?' · '+(x.km>=100?Math.round(x.km):Math.round(x.km))+'公里':'')+'</button>'}).join('')+'</div>':'');
     setTimeout(fitWorld,30);[].forEach.call(box.querySelectorAll('button'),function(b){b.onclick=function(){var a=b.getAttribute('data-a');if(view!=='sz')setView('sz');goScene(a,null);setTimeout(function(){openGuide(b.getAttribute('data-s'))},1100)}});}
   setTimeout(fitWorld,50);window.__wx={pick:pick,recommend:recommend,render:render};
-  if(!window.fetch){box.hidden=true;return}
+  box.hidden=true;return; if(!window.fetch){box.hidden=true;return}
   var ctl=window.AbortController?new AbortController():null;var to=setTimeout(function(){if(ctl)ctl.abort()},8000);
   fetch(URL_,ctl?{signal:ctl.signal}:{}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){clearTimeout(to);if(j&&j.current)render(j)}).catch(function(){clearTimeout(to);box.hidden=true});
 })();
 
 /* district mini-map: street polygons + category pins (Leaflet, no tiles) */
 window.CWMAP=(function(){
-  var map=null,gStreets,gPins,gLabels,gCtx,ST=null,stLoading=false,curId=null,filter=null,selId=null,streetPoly={},spots=[],mode='map';
+  var map=null,gStreets,gPins,gLabels,gCtx,ST=null,stLoading=false,curId=null,filter=null,campFilter='all',selId=null,streetPoly={},spots=[],mode='map';
   var COL={park:'#5fa35b',playground:'#f08a3c',country_park:'#3f8a5a',greenway:'#7ab07a',beach:'#3fa7c9',museum:'#8a6bb8',science:'#4f7fd0',library:'#4f86c6',bookstore:'#6d8ec9',farm:'#e06a6a',creek:'#37a0b5',wetland:'#58a89a',heritage:'#b2813f',theme_park:'#e0509a',water_park:'#2fb5d9',zoo:'#d99a2b',indoor_play:'#e8789a',square:'#9a9a6a',campsite:'#7a8f3a'};
   var PAL=['#f7ead0','#f4dcc6','#ece3c4','#e2ebd2','#f2d9d9','#e6dfcd','#f1e3b8'];
   var GUESS=[['沙滩|海滩|海滨|泳|海岸','beach'],['溪|潭','creek'],['图书馆|书房','library'],['书城','bookstore'],['博物馆|美术馆|纪念馆|陈列|世居|新居|展览馆|当代艺术','museum'],['科技|科学|天文台','science'],['郊野|森林|山','country_park'],['栈道|绿道|碧道|长廊|步道','greenway'],['湿地|红树林','wetland'],['农场|田园|草莓|采摘','farm'],['古城|古墟|老街|所城|村|小镇|文创','heritage'],['露营|营地','campsite'],['儿童|乐园|游乐','playground'],['欢乐谷|世界之窗','theme_park']];
@@ -401,7 +488,7 @@ window.CWMAP=(function(){
   function multi(rs){return rs.map(function(r){return [r]})}
   var curIsGD=false;
   function build(id, stSrc, dList){
-    curId=id;filter=null;selId=null;streetPoly={};
+    curId=id;filter=null;campFilter='all';selId=null;streetPoly={};
     var src=stSrc||ST; curIsGD=!!stSrc;
     gCtx.clearLayers();gStreets.clearLayers();gLabels.clearLayers();gPins.clearLayers();
     var d=src&&src[id];if(!d)return false;
@@ -415,13 +502,61 @@ window.CWMAP=(function(){
     });
     L.polygon(multi(d.o),{color:'#9e1b2c',weight:6,opacity:.16,fill:false,interactive:false}).addTo(gStreets);
     L.polygon(multi(d.o),{color:'#9e1b2c',weight:2.2,opacity:.9,fill:false,interactive:false}).addTo(gStreets);
-    var o=areaOf(id);spots=(o.a.spots||[]).filter(function(s){return s.lat!=null});
+    var o=areaOf(id);spots=(o.a.spots||[]).filter(function(s){return s.lat!=null});renderCampBar();
     var b=L.latLngBounds([]);d.o.forEach(function(r){r.forEach(function(p){b.extend(p)})});
     map.setMaxBounds(b.pad(.5));
     return b;
   }
   function fit(b){var w=window.innerWidth;map.invalidateSize();map.fitBounds(b,{paddingTopLeft:[8,w<768?172:150],paddingBottomRight:[8,w<768?30:30],animate:false})}
-  function visible(){return spots.filter(function(s){return !filter||s.st===filter})}
+  function matchCamp(s){
+    if(campFilter==='all') return true;
+    var isC = !!(s.isCamp || catOf(s)==='campsite');
+    if(!isC) return false;
+    if(campFilter==='camp') return true;
+    var pt = s.campType || (s.camp && s.camp.priceType) || 'paid';
+    if(campFilter==='free') return pt==='free' || pt==='low';
+    if(campFilter==='paid') return pt==='paid';
+    return true;
+  }
+  function visible(){return spots.filter(function(s){return (!filter||s.st===filter)&&matchCamp(s)})}
+  function renderCampBar(){
+    var bar=el('cwSceneCampBar');
+    if(!bar){
+      bar=document.createElement('div');
+      bar.id='cwSceneCampBar';
+      bar.className='cw-scene-campbar';
+      var sc=el('scene');
+      if(sc) sc.appendChild(bar);
+    }
+    var camps=spots.filter(function(s){return s.isCamp||catOf(s)==='campsite'});
+    if(!camps.length){
+      bar.innerHTML='<button class="cw-cf-btn" data-cf="global">⛺ 查看华南全部过夜露营</button>';
+      bar.querySelector('button').onclick=function(){if(window.CWGD&&window.CWGD.openCamps)window.CWGD.openCamps('all')};
+      return;
+    }
+    var freeN=camps.filter(function(s){var pt=s.campType||(s.camp&&s.camp.priceType)||'paid';return pt==='free'||pt==='low'}).length;
+    var paidN=camps.length-freeN;
+    var h='<button class="cw-cf-btn'+(campFilter==='all'?' on':'')+'" data-cf="all">全部 ('+spots.length+')</button>'+
+      '<button class="cw-cf-btn camp'+(campFilter!=='all'?' on':'')+'" data-cf="camp">⛺ 过夜露营 ('+camps.length+')</button>';
+    if(campFilter!=='all'){
+      h+='<button class="cw-cf-sub'+(campFilter==='camp'?' on':'')+'" data-cf="camp">全部露营</button>'+
+        '<button class="cw-cf-sub'+(campFilter==='free'?' on':'')+'" data-cf="free">🆓 免费·小众 ('+freeN+')</button>'+
+        '<button class="cw-cf-sub'+(campFilter==='paid'?' on':'')+'" data-cf="paid">🏕️ 付费·拎包 ('+paidN+')</button>';
+    }
+    bar.innerHTML=h;
+    [].forEach.call(bar.querySelectorAll('button'),function(b){
+      b.onclick=function(){
+        campFilter=b.getAttribute('data-cf');
+        closeCard();
+        renderCampBar();
+        renderPins();
+        var vis=visible();
+        if(vis.length&&map){
+          map.fitBounds(L.latLngBounds(vis.map(function(s){return [s.lat,s.lng]})),{paddingTopLeft:[40,210],paddingBottomRight:[40,120],maxZoom:13});
+        }
+      };
+    });
+  }
   function pinIcon(s,sel){var c=catOf(s),col=COL[c]||'#9e1b2c';return L.divIcon({className:'pinw'+(sel?' sel':''),html:'<div class="pn" style="background:'+col+'"><i>'+(CATI[c]||'📍')+'</i>'+(window.CWJ&&CWJ.count&&CWJ.count(s.id)?'<b class="vs">👣<em>'+CWJ.count(s.id)+'</em></b>':'')+'</div>',iconSize:[44,44],iconAnchor:[22,22]})}
   function renderPins(){
     if(!map||!curId)return;gPins.clearLayers();var z=map.getZoom(),cell=54,groups={};
@@ -439,10 +574,10 @@ window.CWMAP=(function(){
     if(n){var c=visible().length;bar.innerHTML='<span>📍 '+esc(n)+(curIsGD?'':'街道')+' · '+c+' 处</span><button id="mfx" aria-label="清除">✕</button>';bar.classList.add('on');el('mfx').onclick=function(){setFilter(null)};
       if(c){map.fitBounds(L.latLngBounds(visible().map(function(s){return [s.lat,s.lng]})),{paddingTopLeft:[50,200],paddingBottomRight:[50,150],maxZoom:14})}}
     else bar.classList.remove('on')}
-  function card(s){var sd=s.st?'<span class="cst">📍 '+esc(s.st)+(curIsGD?'':'街道')+'</span>':'';var c=catOf(s);
+  function card(s){var sd=(s.st&&!s.isCamp)?'<span class="cst">📍 '+esc(s.st)+(curIsGD?'':'街道')+'</span>':'';var c=catOf(s);
     return '<button class="pcx" id="pcx" aria-label="关闭">✕</button><div class="pcim">'+gal(s,false)+'</div><div class="pcbx"><h4>'+esc(s.name)+'</h4><div class="pcm">'+sd+'<span class="cst" style="border-color:'+(COL[c]||'#c9a45c')+'">'+(CATI[c]||'')+' '+esc(s.catL||CATN[c]||'')+'</span></div>'+(window.CWJ?CWJ.section(s):'')+
-      (hline(s)?'<div class="hline">'+hline(s)+'</div>':'')+vblock(s)+(pcredit(s.id)||'')+'<div class="phc">🏠 距离和时间是从家出发的路网估算，不含堵车，仅供参考</div>'+amap(s)+'<button class="mapbtn" id="pcgo">📜 看完整攻略</button></div>'}
-  function select(id){var s=spots.filter(function(x){return x.id===id})[0];if(!s)return;selId=id;renderPins();var c=el('pcard');c.innerHTML=card(s);c.classList.add('on');c.scrollTop=0;el('scene').classList.add('pc');
+      (hline(s)?'<div class="hline">'+hline(s)+'</div>':'')+campBlock(s)+vblock(s)+(pcredit(s.id)||'')+'<div class="phc">📍 距离和时间按你的当前位置估算（仅本地计算，不上传），仅供参考</div>'+amap(s)+'<button class="mapbtn" id="pcgo">📜 看完整攻略</button></div>'}
+  function select(id){var s=spots.filter(function(x){return x.id===id})[0];if(!s)return;selId=id;renderPins();var c=el('pcard');c.innerHTML=card(s);c.classList.add('on');c.scrollTop=0;el('scene').classList.add('pc');var af=el('cwAskFloat');if(af)af.classList.add('collapsed');
     el('pcx').onclick=function(){closeCard()};el('pcgo').onclick=function(){openGuide(id)};
     var z=map.getZoom();map.panTo([s.lat,s.lng],{animate:true}); if(window.innerWidth<768){var off=Math.round(window.innerHeight*.18);setTimeout(function(){map.panBy([0,off],{animate:true})},260)}}
   function closeCard(){selId=null;var c=el('pcard');if(c&&c.classList.contains('on')){c.classList.remove('on');el('scene').classList.remove('pc');renderPins()}}
@@ -480,5 +615,6 @@ window.CWMAP=(function(){
 buildWorld(); relayout(); setTimeout(relayout,60);
 if(!isWide()){ $('panhint').classList.add('on'); setTimeout(function(){$('panhint').classList.remove('on')},2600); }
 var hh=location.hash.replace('#','');if(hh&&areaOf(hh))setTimeout(function(){goScene(hh,null)},300);
+var cdb=$('campDockBtn');if(cdb)cdb.onclick=function(){if(window.CWGD&&window.CWGD.openCamps)window.CWGD.openCamps('all')};
 window.__cw={go:goScene,openGuide:openGuide,closeGuide:closeGuide,setView:setView,route:function(){return rl?rl.getLayers().length:0},cur:function(){return cur}};
 })();

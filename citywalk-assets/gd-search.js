@@ -1,4 +1,4 @@
-/* 顶部全局搜索：按城市 / 分区 / 地点名查找广东及周边全部地点 */
+/* 顶部全局搜索：按城市 / 分区 / 地点名 / 免费或付费露营地查找深圳与华南全部地点 */
 (function(){
 'use strict';
 function $(id){return document.getElementById(id)}
@@ -13,7 +13,7 @@ function loadOne(cid, cb){
   if(loading[cid]){loading[cid].push(cb);return}
   loading[cid]=[cb];
   var sc=document.createElement('script');
-  sc.src='citywalk-assets/gd/cities/'+cid+'.js?v=3';
+  sc.src='citywalk-assets/gd/cities/'+cid+'.js?v=4';
   sc.onload=sc.onerror=function(){loaded[cid]=1;var q=loading[cid]||[];delete loading[cid];q.forEach(function(f){f()})};
   document.head.appendChild(sc);
 }
@@ -29,9 +29,27 @@ function norm(s){return String(s||'').toLowerCase().replace(/\s+/g,'')}
 function collect(q){
   q=norm(q); var res={cities:[],districts:[],spots:[]};
   if(!q)return res;
+  var seenSpot={};
   var REG_KW={prd:'珠三角广东',hkmo:'港澳香港澳门',east:'粤东广东',west:'粤西广东',north:'粤北广东',hainan:'海南岛海南省',guangxi:'广西壮族自治区广西'};
   var idx=window.CWGD_INDEX||{cities:[]};
   (idx.cities||[]).forEach(function(c){if(norm(c.name+c.short+(REG_KW[c.region]||'')).indexOf(q)>=0)res.cities.push(c)});
+
+  // 1. 深圳十区（含深圳过夜露营地）
+  if(window.CW&&CW.SZ){
+    var szHit=norm('深圳深圳市珠三角广东').indexOf(q)>=0;
+    CW.SZ.forEach(function(d){
+      var dHit=norm(d.name+(d.intro||'')).indexOf(q)>=0;
+      if(dHit) res.districts.push({c:{id:'sz',name:'深圳市',short:'深圳'},d:d});
+      (d.spots||[]).forEach(function(s){
+        var hay=norm(s.name+' '+(s.st||'')+' '+(s.catL||s.cat||'')+' '+(s.priceLabel||'')+' '+(Array.isArray(s.tags)?s.tags.join(' '):(s.tags||'')));
+        if(hay.indexOf(q)>=0||dHit||szHit){
+          if(!seenSpot[s.id]){seenSpot[s.id]=1;res.spots.push({c:{id:'sz',name:'深圳市',short:'深圳'},d:d,s:s,direct:hay.indexOf(q)>=0})}
+        }
+      });
+    });
+  }
+
+  // 2. 华南各市（含已同步进去的各市过夜露营地）
   var cache=window.CWGD_CITY||{};
   Object.keys(cache).forEach(function(cid){
     var c=cache[cid]; if(!c||!c.districts)return;
@@ -40,24 +58,29 @@ function collect(q){
       var dHit=norm(d.name+(d.sub||'')).indexOf(q)>=0;
       if(dHit||cityHit)res.districts.push({c:c,d:d});
       (d.spots||[]).forEach(function(s){
-        var hay=norm(s.name+' '+(s.st||'')+' '+(s.cat||'')+' '+(Array.isArray(s.tags)?s.tags.join(' '):(s.tags||'')));
-        if(hay.indexOf(q)>=0||dHit||cityHit) res.spots.push({c:c,d:d,s:s,direct:hay.indexOf(q)>=0});
+        var hay=norm(s.name+' '+(s.st||'')+' '+(s.catL||s.cat||'')+' '+(s.priceLabel||'')+' '+(Array.isArray(s.tags)?s.tags.join(' '):(s.tags||'')));
+        if(hay.indexOf(q)>=0||dHit||cityHit){
+          if(!seenSpot[s.id]){seenSpot[s.id]=1;res.spots.push({c:c,d:d,s:s,direct:hay.indexOf(q)>=0})}
+        }
       });
     });
   });
-  // 新手过夜露营命中
+
+  // 3. 兜底匹配未加载城市的露营地
   var camps=(window.CWCAMP&&window.CWCAMP.SPOTS)||[];
-  if(camps.length){
-    camps.forEach(function(c){
-      var hay=norm(c.name+' '+(c.city||'')+' '+(c.level||'')+' '+(Array.isArray(c.tags)?c.tags.join(' '):'')+' 露营 过夜露营 营地 星空');
-      if(hay.indexOf(q)>=0||norm('露营 过夜露营').indexOf(q)>=0&&q.length>=2){
-        res.spots.push({c:{id:c.cid||'sz',name:c.city||'露营',short:c.city||'露营'},d:{id:'camp',name:'新手过夜露营'},s:{id:c.id,name:c.name,st:c.level,img:'gd/'+c.id+'.webp',_camp:true},direct:true});
-      }
-    });
-  }
+  camps.forEach(function(c){
+    if(seenSpot[c.id])return;
+    var hay=norm(c.name+' '+(c.city||'')+' '+(c.priceLabel||'')+' '+(c.level||'')+' '+(Array.isArray(c.tags)?c.tags.join(' '):'')+' 露营 过夜露营 免费露营 小众露营 营地');
+    if(hay.indexOf(q)>=0){
+      seenSpot[c.id]=1;
+      res.spots.push({c:{id:c.cid||'sz',name:c.city||'露营',short:c.city||'露营'},d:{id:c.did||'dapeng',name:'过夜露营'},s:{id:c.id,name:c.name,st:c.priceLabel||c.level,img:'gd/'+c.id+'.webp',isCamp:true},direct:true});
+    }
+  });
+  res.spots.sort(function(a,b){return (b.direct?1:0)-(a.direct?1:0)});
   return res;
 }
-var box, input, panel, timer;
+
+var input, panel, timer;
 function render(q){
   var r=collect(q);
   if(!norm(q)){panel.classList.remove('on');panel.innerHTML='';return}
@@ -69,22 +92,34 @@ function render(q){
     }).join('');
   }
   if(r.districts.length){
-    h+='<div class="gds-h">分区</div>'+r.districts.map(function(x){
+    h+='<div class="gds-h">分区</div>'+r.districts.slice(0,12).map(function(x){
       return '<button class="gds-item" data-cid="'+esc(x.c.id)+'" data-did="'+esc(x.d.id)+'"><b>'+esc(x.d.name)+'</b><span>'+esc(x.c.short||x.c.name)+' · '+(x.d.spots||[]).length+' 处</span></button>';
     }).join('');
   }
   if(r.spots.length){
-    h+='<div class="gds-h">地点</div>'+r.spots.map(function(x){
-      var img=x.s.img?'<img src="citywalk-assets/img/'+esc(x.s.img)+'?v=3" loading="lazy" alt="" onerror="this.remove()">':'';
-      return '<button class="gds-item spot" data-cid="'+esc(x.c.id)+'" data-did="'+esc(x.d.id)+'" data-sid="'+esc(x.s.id)+'">'+img+'<div><b>'+esc(x.s.name)+'</b><span>'+esc(x.c.short||x.c.name)+' · '+esc(x.d.name.replace(/（.*?）/g,''))+(x.s.st?' · '+esc(x.s.st):'')+'</span></div></button>';
+    h+='<div class="gds-h">地点</div>'+r.spots.slice(0,40).map(function(x){
+      var img=x.s.img?'<img src="citywalk-assets/img/'+esc(x.s.img)+'?v=4" loading="lazy" alt="" onerror="this.remove()">':'';
+      var campBadge=x.s.isCamp?'⛺ ':'';
+      return '<button class="gds-item spot" data-cid="'+esc(x.c.id)+'" data-did="'+esc(x.d.id)+'" data-sid="'+esc(x.s.id)+'">'+img+'<div><b>'+campBadge+esc(x.s.name)+'</b><span>'+esc(x.c.short||x.c.name)+' · '+esc(x.d.name.replace(/（.*?）/g,''))+(x.s.st?' · '+esc(x.s.st):'')+'</span></div></button>';
     }).join('');
   }
   if(!r.cities.length&&!r.districts.length&&!r.spots.length) h+='<div class="gds-empty">没有找到相关地点，换个关键词试试</div>';
   panel.innerHTML=h; panel.classList.add('on');
 }
-function close(){panel.classList.remove('on');input.blur()}
+function close(){panel.classList.remove('on');if(input)input.blur()}
 function goSpot(cid,did,sid){
   close();
+  if(cid==='sz'){
+    $('gdlayer').classList.remove('on');
+    $('citylayer').classList.remove('on');
+    if(window.__cw&&window.__cw.go)window.__cw.go(did,null);
+    var t=0;(function waitSZ(){
+      var m=window.CWMAP&&CWMAP.mode();
+      if(window.CWMAP&&(m==='map'||m==='list')&&CWMAP.dbg().map){if(m==='list')CWMAP.setMode('map');CWMAP.select(sid);return}
+      if(++t<40)setTimeout(waitSZ,150);
+    })();
+    return;
+  }
   window.CWGD.openCity(cid,function(){
     $('citylayer').classList.remove('on');
     if(window.__cw&&window.__cw.go)window.__cw.go(did,null);
@@ -97,7 +132,7 @@ function goSpot(cid,did,sid){
 }
 function mount(host, id){
   var w=document.createElement('div'); w.className='gds-wrap';
-  w.innerHTML='<span class="gds-ico">🔍</span><input id="'+id+'" class="gds-input" type="search" autocomplete="off" placeholder="搜索城市/分区/地点/露营，如：茂名、三亚、桂林、星乐度" aria-label="搜索地点">';
+  w.innerHTML='<span class="gds-ico">🔍</span><input id="'+id+'" class="gds-input" type="search" autocomplete="off" placeholder="搜索城市/分区/地点/免费露营，如：白沙湾、银滩66、吴川、三亚" aria-label="搜索地点">';
   host.appendChild(w);
   return w.querySelector('input');
 }
@@ -129,11 +164,15 @@ function init(){
   panel.addEventListener('click',function(e){
     var b=e.target.closest('.gds-item'); if(!b)return;
     if(b.getAttribute('data-sid')){
-      var sid=b.getAttribute('data-sid');
-      if(sid.indexOf('camp_')===0&&window.CWTP){close();window.CWTP.planForCamp(sid);return}
-      return goSpot(b.getAttribute('data-cid'),b.getAttribute('data-did'),sid);
+      return goSpot(b.getAttribute('data-cid'),b.getAttribute('data-did'),b.getAttribute('data-sid'));
     }
-    if(b.getAttribute('data-did')){close();window.CWGD.openCity(b.getAttribute('data-cid'),function(){$('citylayer').classList.remove('on');window.__cw.go(b.getAttribute('data-did'),null)});return}
+    if(b.getAttribute('data-did')){
+      close();
+      var cid=b.getAttribute('data-cid'), did=b.getAttribute('data-did');
+      if(cid==='sz'){$('gdlayer').classList.remove('on');$('citylayer').classList.remove('on');window.__cw.go(did,null);return}
+      window.CWGD.openCity(cid,function(){$('citylayer').classList.remove('on');window.__cw.go(did,null)});
+      return;
+    }
     if(b.getAttribute('data-city')){close();window.CWGD.openCity(b.getAttribute('data-city'))}
   });
   document.addEventListener('click',function(e){
