@@ -127,7 +127,7 @@ function bindTips(grid){
 function bindCampCards(grid){
   [].forEach.call(grid.querySelectorAll('.camp-card'),function(card){
     card.onclick=function(e){
-      if(e.target.closest&&e.target.closest('button[data-plancamp]'))return;
+      if(e.target.closest&&(e.target.closest('button[data-plancamp]')||e.target.closest('a.camp-call')))return;
       openCampDetail(card.getAttribute('data-campid'));
     };
   });
@@ -150,6 +150,55 @@ function ensureCampSheet(){
   document.addEventListener('keydown',function(e){if(e.key==='Escape'&&sh.classList.contains('on'))closeCampDetail()});
   return sh;
 }
+
+/* ===== v8: 营地联系与预约 / 小红书查看 ===== */
+function campImgSrc(c){return c.img?('citywalk-assets/img/'+c.img+'?v=3'):('citywalk-assets/img/gd/'+c.id+'.webp?v=4')}
+function campInfo(id){var c=findCamp(id);return c||null}
+function telHref(p){return 'tel:'+String(p||'').replace(/[^\d+]/g,'')}
+function xhsUrl(c){return 'https://www.xiaohongshu.com/search_result?keyword='+encodeURIComponent(c.xhsQuery||c.name)}
+function campIsFree(c){return c.priceType==='free'||c.priceType==='low'}
+function campToast(msg){
+  var t=document.getElementById('campToast');
+  if(!t){t=document.createElement('div');t.id='campToast';t.className='camp-toast';document.body.appendChild(t)}
+  t.textContent=msg;t.classList.add('on');
+  clearTimeout(t._tm);t._tm=setTimeout(function(){t.classList.remove('on')},2200);
+}
+function campCopy(text,msg){
+  function fallback(){
+    try{var ta=document.createElement('textarea');ta.value=text;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);campToast(msg)}
+    catch(e){campToast('请手动复制：'+text)}
+  }
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(function(){campToast(msg)},fallback)}else fallback();
+}
+function campContactHtml(c, compact){
+  if(!c)return '';
+  var free=campIsFree(c), h='';
+  h+='<div class="camp-contact'+(compact?' compact':'')+(free?' free':'')+'">';
+  h+='<div class="cc-title">📞 联系与预约 · 查看实测</div>';
+  if(c.phone){
+    h+='<a class="cc-btn cc-tel" href="'+telHref(c.phone)+'">📞 一键拨打电话（'+esc(c.phone)+'）</a>';
+    if(c.phoneLabel)h+='<div class="cc-note">'+esc(c.phoneLabel)+(c.phoneSrc?' · 来源：'+esc(c.phoneSrc):'')+'</div>';
+  } else {
+    h+='<div class="cc-note cc-nophone">暂未查到公开的官方电话，建议通过下方小红书查看最新联系方式</div>';
+  }
+  if(c.miniProgram){
+    h+='<button type="button" class="cc-btn cc-mini" data-cc-copy="'+esc(c.miniProgram)+'">💬 预约小程序：'+esc(c.miniProgram)+'（点此复制）</button>';
+  }
+  if(c.bookTip)h+='<div class="cc-tip">💬 预约方式：'+esc(c.bookTip)+'</div>';
+  h+='<a class="cc-btn cc-xhs'+(free?' main':'')+'" href="'+xhsUrl(c)+'" target="_blank" rel="noopener noreferrer">📕 去小红书查看更多信息</a>';
+  h+='<div class="cc-note">在小红书搜索「'+esc(c.xhsQuery||c.name)+'」，看最新实拍、评价与避坑帖</div>';
+  h+='</div>';
+  return h;
+}
+function bindCampContact(root){
+  if(!root)return;
+  [].forEach.call(root.querySelectorAll('[data-cc-copy]'),function(b){
+    b.onclick=function(e){e.stopPropagation();campCopy(b.getAttribute('data-cc-copy'),'已复制小程序名，打开微信搜索即可预约')};
+  });
+  [].forEach.call(root.querySelectorAll('a.cc-tel, a.cc-xhs'),function(a){a.onclick=function(e){e.stopPropagation()}});
+}
+window.CWCampContact={html:campContactHtml,bind:bindCampContact,info:campInfo,toast:campToast};
+
 function openCampDetail(id){
   var c=findCamp(id); if(!c)return;
   var sh=ensureCampSheet();
@@ -161,7 +210,7 @@ function openCampDetail(id){
     ['💰 费用',c.cost],['🌱 地面',c.surface]
   ].filter(function(x){return !!x[1]}).map(function(x){return '<div class="cs-fac"><b>'+x[0]+'</b><span>'+esc(x[1])+'</span></div>'}).join('');
   sh.querySelector('.cs-body').innerHTML=
-    '<div class="cs-img"><img src="citywalk-assets/img/gd/'+esc(c.id)+'.webp?v=4" alt="'+esc(c.name)+'" onerror="this.parentNode.classList.add(\'noimg\');this.remove()"><span class="cw-camp-badge '+bCls+' ov">⛺ '+esc(c.priceLabel||c.level)+'</span></div>'+
+    '<div class="cs-img"><img src="'+campImgSrc(c)+'" alt="'+esc(c.name)+'" onerror="this.parentNode.classList.add(\'noimg\');this.remove()"><span class="cw-camp-badge '+bCls+' ov">⛺ '+esc(c.priceLabel||c.level)+'</span></div>'+
     '<h3 class="cs-name">'+esc(c.name)+'</h3>'+
     '<div class="cs-meta"><span class="cs-chip">📍 '+esc(c.city)+(area?' · '+esc(area):'')+'</span>'+(c.level?'<span class="cs-chip">'+esc(c.level)+'</span>':'')+'</div>'+
     '<div class="cs-dist">'+esc(dist)+'</div>'+
@@ -170,11 +219,13 @@ function openCampDetail(id){
     ((c.facilities&&c.facilities.length)?'<div class="cs-tags">'+c.facilities.map(function(f){return '<span>'+esc(f)+'</span>'}).join('')+'</div>':'')+
     (c.beginnerReason?'<div class="cs-why">✨ <b>适合新手过夜：</b>'+esc(c.beginnerReason)+'</div>':'')+
     (c.tips?'<div class="cs-tip">💡 <b>避坑贴士：</b>'+esc(c.tips)+'</div>':'')+
+    campContactHtml(c,false)+
     '<div class="cs-actions">'+
       '<button type="button" class="cs-btn pri" data-cs-plan="'+esc(c.id)+'">✨ 生成 2天1夜露营攻略</button>'+
       '<button type="button" class="cs-btn" data-cs-go="'+esc(c.id)+'">🗺️ 去该区街道地图看周边</button>'+
     '</div>';
   sh.querySelector('.cs-panel').scrollTop=0;
+  bindCampContact(sh.querySelector('.cs-body'));
   sh.querySelector('[data-cs-plan]').onclick=function(){
     closeCampDetail();
     if(window.CWTP&&window.CWTP.planForCamp)window.CWTP.planForCamp(c.id);
@@ -186,6 +237,100 @@ function openCampDetail(id){
   sh.classList.add('on');
   document.body.classList.add('camp-sheet-open');
 }
+
+/* ===== v9: 深圳首页「⛺ 露营」→ 留在深圳，弹出「深圳各区露营总览」 ===== */
+var szCampSub='all', szCampDist='all';
+function szCampList(){
+  var C=window.CWCAMP; if(!C)return [];
+  if(C.szCamps)return C.szCamps();
+  return C.SPOTS.filter(function(c){return c.cid==='sz'});
+}
+function szIsDay(c){return c.stayType==='day'}
+function szMatch(c){
+  if(szCampDist!=='all' && c.szDistrict!==szCampDist)return false;
+  if(szCampSub==='overnight')return !szIsDay(c);
+  if(szCampSub==='day')return szIsDay(c);
+  if(szCampSub==='free')return c.priceType==='free'||c.priceType==='low';
+  if(szCampSub==='paid')return c.priceType==='paid'&&!szIsDay(c);
+  return true;
+}
+function szCampBadge(c){
+  if(szIsDay(c))return '<span class="szc-badge day">🌳 公园帐篷区·日间</span><span class="szc-badge free">免费</span>';
+  var free=c.priceType==='free'||c.priceType==='low';
+  return '<span class="szc-badge night">🌙 可过夜</span><span class="szc-badge '+(free?'free':'paid')+'">'+(free?'免费·小众':'付费·拎包')+'</span>';
+}
+function ensureSzCampPanel(){
+  var p=$('szCampPanel'); if(p)return p;
+  p=document.createElement('div'); p.id='szCampPanel'; p.className='szcamp-panel';
+  p.setAttribute('role','dialog'); p.setAttribute('aria-modal','true');
+  p.innerHTML='<div class="szc-mask"></div><div class="szc-sheet"><div class="szc-head"><div><h3>⛺ 深圳各区露营总览</h3><p class="szc-sub">按深圳 10 个区查看露营点：🌙 可过夜营地 + 🌳 公园帐篷区（日间）</p></div><button type="button" class="szc-close" aria-label="关闭">✕</button></div><div class="szc-filters"></div><div class="szc-body"></div><div class="szc-foot"><button type="button" class="szc-more">查看广东·海南·广西更多营地 →</button></div></div>';
+  document.body.appendChild(p);
+  p.querySelector('.szc-mask').onclick=closeSzCamps;
+  p.querySelector('.szc-close').onclick=closeSzCamps;
+  p.querySelector('.szc-more').onclick=function(){closeSzCamps();openCamps('all')};
+  return p;
+}
+function renderSzCamps(){
+  var p=ensureSzCampPanel();
+  var all=szCampList();
+  var dists=(window.CWCAMP&&CWCAMP.SZ_DISTRICTS)||[];
+  var order=['baoan','dapeng','guangming','pingshan','nanshan','futian','yantian','longgang','longhua','luohu'];
+  dists=dists.slice().sort(function(a,b){return order.indexOf(a.id)-order.indexOf(b.id)});
+  var base=all.filter(function(c){return szCampDist==='all'||c.szDistrict===szCampDist});
+  var n=function(f){return base.filter(f).length};
+  var fh='<div class="szc-subs">'+
+    '<button type="button" data-szsub="all" class="'+(szCampSub==='all'?'on':'')+'">全部 ('+base.length+')</button>'+
+    '<button type="button" data-szsub="overnight" class="'+(szCampSub==='overnight'?'on':'')+'">🌙 可过夜 ('+n(function(c){return !szIsDay(c)})+')</button>'+
+    '<button type="button" data-szsub="day" class="'+(szCampSub==='day'?'on':'')+'">🌳 公园帐篷区·日间 ('+n(szIsDay)+')</button>'+
+    '<button type="button" data-szsub="free" class="'+(szCampSub==='free'?'on':'')+'">🆓 免费·小众 ('+n(function(c){return c.priceType==='free'||c.priceType==='low'})+')</button>'+
+    '<button type="button" data-szsub="paid" class="'+(szCampSub==='paid'?'on':'')+'">🏕️ 付费·拎包 ('+n(function(c){return c.priceType==='paid'&&!szIsDay(c)})+')</button>'+
+    '</div><div class="szc-dists"><button type="button" data-szdist="all" class="'+(szCampDist==='all'?'on':'')+'">深圳全部</button>'+
+    dists.map(function(d){var k=all.filter(function(c){return c.szDistrict===d.id}).length;return '<button type="button" data-szdist="'+esc(d.id)+'" class="'+(szCampDist===d.id?'on':'')+'">'+esc(d.name)+' ('+k+')</button>'}).join('')+'</div>';
+  p.querySelector('.szc-filters').innerHTML=fh;
+  var body='';
+  dists.forEach(function(d){
+    if(szCampDist!=='all'&&szCampDist!==d.id)return;
+    var list=all.filter(function(c){return c.szDistrict===d.id&&szMatch(c)});
+    if(!list.length&&szCampSub!=='all')return;
+    body+='<section class="szc-group" data-dist="'+esc(d.id)+'"><div class="szc-gtitle"><b>📍 '+esc(d.name)+'</b><span>'+list.length+' 处</span><button type="button" class="szc-godist" data-godist="'+esc(d.id)+'">⛺ 进'+esc(d.name)+'地图看本区露营 ›</button></div>'+
+      '<div class="szc-cards">'+list.map(function(c){
+        return '<div class="szc-card" data-szcamp="'+esc(c.id)+'">'+
+          '<div class="szc-cimg"><img src="'+campImgSrc(c)+'" loading="lazy" decoding="async" alt="'+esc(c.name)+'" onerror="this.parentNode.classList.add(\'noimg\');this.remove()"><span>⛺</span></div>'+
+          '<div class="szc-ctext"><b>'+esc(c.name)+'</b><div class="szc-badges">'+szCampBadge(c)+'</div>'+(c.st?'<small>📍 '+esc(c.st)+'街道</small>':'')+'</div>'+
+          (c.phone?'<a class="szc-call" href="'+telHref(c.phone)+'" aria-label="拨打 '+esc(c.phone)+'">📞</a>':'')+
+        '</div>';
+      }).join('')+'</div></section>';
+  });
+  p.querySelector('.szc-body').innerHTML=body||'<div class="gd-empty">该条件下暂无营地，换个筛选试试</div>';
+  [].forEach.call(p.querySelectorAll('[data-szsub]'),function(b){b.onclick=function(){szCampSub=b.getAttribute('data-szsub');renderSzCamps()}});
+  [].forEach.call(p.querySelectorAll('[data-szdist]'),function(b){b.onclick=function(){szCampDist=b.getAttribute('data-szdist');renderSzCamps();p.querySelector('.szc-body').scrollTop=0}});
+  [].forEach.call(p.querySelectorAll('.szc-godist'),function(b){b.onclick=function(e){e.stopPropagation();goSzDistrictCamp(b.getAttribute('data-godist'))}});
+  [].forEach.call(p.querySelectorAll('.szc-card'),function(card){card.onclick=function(e){if(e.target.closest&&e.target.closest('a.szc-call'))return;openCampDetail(card.getAttribute('data-szcamp'))}});
+}
+function goSzDistrictCamp(did){
+  closeSzCamps();
+  if(window.__cw&&window.__cw.go)window.__cw.go(did,null);
+  var tries=0;(function wait(){
+    if(window.CWMAP&&CWMAP.setCampFilter&&$('scene').classList.contains('on')&&CWMAP.dbg().map){
+      if(CWMAP.mode()!=='map')CWMAP.setMode('map');
+      CWMAP.setCampFilter('camp');return;
+    }
+    if(++tries<40)setTimeout(wait,160);
+  })();
+}
+function openSzCamps(){
+  szCampSub='all'; szCampDist='all';
+  var p=ensureSzCampPanel();
+  renderSzCamps();
+  p.classList.add('on');
+  document.body.classList.add('szcamp-open');
+  p.querySelector('.szc-body').scrollTop=0;
+}
+function closeSzCamps(){
+  var p=$('szCampPanel'); if(p)p.classList.remove('on');
+  document.body.classList.remove('szcamp-open');
+}
+
 function closeCampDetail(){
   var sh=$('campSheet'); if(sh)sh.classList.remove('on');
   document.body.classList.remove('camp-sheet-open');
@@ -257,7 +402,7 @@ function campCardHtml(c){
   var km=distKm(c.lat,c.lng,0);
   var bCls=c.priceType==='free'?'free':(c.priceType==='low'?'low':'paid');
   return '<div class="gd-card camp-card" data-campid="'+esc(c.id)+'">'+
-    '<div class="gd-cimg"><img src="citywalk-assets/img/gd/'+esc(c.id)+'.webp?v=4" loading="lazy" decoding="async" alt="'+esc(c.name)+'" onerror="this.parentNode.remove()">'+
+    '<div class="gd-cimg"><img src="'+campImgSrc(c)+'" loading="lazy" decoding="async" alt="'+esc(c.name)+'" onerror="this.parentNode.remove()">'+
     '<span class="cw-camp-badge '+bCls+' ov">⛺ '+esc(c.priceLabel||c.level)+'</span></div>'+
     '<div class="gd-cbody">'+
       '<div class="gd-ctop"><div class="gd-cname">'+esc(c.name)+'</div><span class="gd-badge">'+esc(c.city)+'</span></div>'+
@@ -272,6 +417,7 @@ function campCardHtml(c){
         '<span>📍 距你约 '+km+' km</span>'+
         '<div class="gd-cbtns">'+
           '<button class="gd-mini" data-detailcamp="'+esc(c.id)+'">⛺ 营地详情</button>'+
+          (c.phone?'<a class="gd-mini camp-call" href="'+telHref(c.phone)+'" aria-label="拨打'+esc(c.name)+'电话 '+esc(c.phone)+'" title="拨打 '+esc(c.phone)+'">📞</a>':'')+
           '<button class="gd-mini pri" data-plancamp="'+esc(c.id)+'">📕 2天1夜攻略</button>'+
         '</div>'+
       '</div>'+
@@ -454,6 +600,7 @@ function closeGdToSZ(){
   $('gdlayer').classList.remove('on');
   $('citylayer').classList.remove('on');
   $('world').classList.add('on');
+  try{if(/^#(camp|gd|near|reg-|city-|gd-)/.test(location.hash||''))history.replaceState(null,'',location.pathname+location.search)}catch(e){}
   if(window.__cw&&window.__cw.setView) window.__cw.setView('sz');
 }
 
@@ -618,6 +765,8 @@ window.CWGD={
   openProvince:openGdLayer,
   openCity:openCity,
   openCamps:openCamps,
+  openSzCamps:openSzCamps,
+  closeSzCamps:closeSzCamps,
   jumpToCampSpot:jumpToCampSpot,
   openCampDetail:openCampDetail,
   closeCampDetail:closeCampDetail,

@@ -424,3 +424,108 @@
     box-shadow: 0 -60px 0 #f6ecd8;
   }
 }
+
+/* ===== v8: 营地联系与预约 / 小红书按钮 + 详情底部留白修复 ===== */
+.camp-sheet .cs-panel { scroll-padding-bottom: 150px; }
+.cs-actions {
+  background: #fbf5e8;
+  border-top: 1px solid rgba(201,164,92,.45);
+  box-shadow: 0 -8px 14px -10px rgba(60,35,10,.25);
+  padding-top: 10px;
+}
+.camp-contact {
+  margin: 4px 16px 14px; padding: 10px 12px 12px;
+  background: #fff; border: 1.5px solid rgba(180,145,85,.45); border-radius: 14px;
+  display: flex; flex-direction: column; gap: 7px;
+}
+.camp-contact.street { margin: 8px 0 2px; padding: 9px 10px 10px; }
+.cc-title { font-size: 13.5px; font-weight: 800; color: #6b3a1f; }
+.cc-btn {
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  min-height: 44px; padding: 8px 12px; border-radius: 12px; font-size: 15px; font-weight: 700;
+  text-decoration: none; cursor: pointer; touch-action: manipulation; box-sizing: border-box;
+  border: 1.5px solid transparent; line-height: 1.3;
+}
+.camp-contact.street .cc-btn { min-height: 40px; font-size: 14px; }
+.cc-tel { background: #1f7a4d; border-color: #1f7a4d; color: #fff !important; box-shadow: 0 3px 10px rgba(31,122,77,.25); }
+.cc-mini { background: #eef8f0; border-color: #2f855a; color: #1f5c39; }
+.cc-xhs { background: #fff; border-color: #ff2442; color: #ff2442 !important; }
+.cc-xhs.main { background: #ff2442; border-color: #ff2442; color: #fff !important; box-shadow: 0 4px 12px rgba(255,36,66,.28); font-size: 16px; }
+.cc-btn:active { transform: scale(.98); }
+.cc-note { font-size: 11.5px; color: #8a7256; line-height: 1.45; }
+.cc-nophone { padding: 2px 0; }
+.cc-tip { font-size: 12.5px; color: #4a3a28; line-height: 1.5; background: #fbf5e8; border-radius: 8px; padding: 6px 8px; }
+.gd-mini.camp-call {
+  display: inline-flex; align-items: center; justify-content: center; text-decoration: none;
+  background: #1f7a4d; border: 1.5px solid #1f7a4d; color: #fff; border-radius: 999px;
+  min-height: 32px; padding: 4px 10px; font-size: 12.5px; font-weight: 700; white-space: nowrap;
+}
+.gd-cbtns { flex-wrap: wrap; }
+.camp-toast {
+  position: fixed; left: 50%; bottom: calc(var(--safe-b, 0px) + 90px); transform: translate(-50%, 10px);
+  z-index: 200; max-width: 86vw; padding: 10px 16px; border-radius: 999px;
+  background: rgba(30,18,8,.88); color: #fff; font-size: 14px; line-height: 1.4; text-align: center;
+  opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+}
+.camp-toast.on { opacity: 1; transform: translate(-50%, 0); }
+.gd-mini.camp-call { min-width: 34px; padding: 4px 8px; font-size: 14px; flex-shrink: 0; }
+.camp-card .gd-cbtns { flex-wrap: nowrap; align-items: center; }
+.camp-card .gd-mini { white-space: nowrap; }
+
+/* ===== v9: 深圳各区露营总览面板 + 列表抽屉「本区露营」 ===== */
+.szcamp-panel { position: fixed; inset: 0; z-index: 65; display: none; }
+.szcamp-panel.on { display: block; }
+.szcamp-panel .szc-mask { position: absolute; inset: 0; background: rgba(30,18,8,.5); }
+.szcamp-panel .szc-sheet {
+  position: absolute; left: 50%; bottom: 0; transform: translateX(-50%);
+  width: min(720px, 100%); height: 90vh; height: 90dvh; display: flex; flex-direction: column;
+  background: #fbf5e8; border-radius: 22px 22px 0 0; border: 1.5px solid rgba(201,164,92,.9);
+  box-shadow: 0 -10px 40px rgba(20,10,4,.35); overflow: hidden;
+}
+.szc-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: calc(var(--safe-t, 0px) * .3 + 14px) 16px 8px; }
+.szc-head h3 { margin: 0; font-family: var(--serif); font-size: 20px; color: var(--crimson); }
+.szc-sub { margin: 4px 0 0; font-size: 12.5px; color: #7a5a36; }
+.szc-close { flex: none; width: 38px; height: 38px; border-radius: 50%; border: 1.5px solid rgba(180,145,85,.7); background: #fff; font-size: 18px; cursor: pointer; }
+.szc-filters { padding: 0 12px 8px; display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid rgba(201,164,92,.4); }
+.szc-subs, .szc-dists { display: flex; gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
+.szc-subs button, .szc-dists button {
+  flex: none; border: 1.5px solid rgba(180,145,85,.6); background: #fff; color: #4a3a28; border-radius: 999px;
+  padding: 6px 11px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; min-height: 34px;
+}
+.szc-subs button.on { background: #276749; border-color: #276749; color: #fff; }
+.szc-dists button.on { background: var(--crimson); border-color: var(--crimson); color: #fff; }
+.szc-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 8px 12px 12px; }
+.szc-group { margin-bottom: 12px; }
+.szc-gtitle { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 2px; }
+.szc-gtitle b { font-size: 16px; color: #6b3a1f; }
+.szc-gtitle span { font-size: 12px; color: #8a7256; }
+.szc-godist { margin-left: auto; border: 1.5px solid #276749; background: #eef8f0; color: #1f5c39; border-radius: 999px; padding: 5px 10px; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.szc-cards { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.szc-card { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid rgba(180,145,85,.4); border-radius: 14px; padding: 8px; cursor: pointer; }
+.szc-cimg { position: relative; flex: none; width: 84px; height: 64px; border-radius: 10px; overflow: hidden; background: linear-gradient(135deg,#5d7830,#98b35b); display: flex; align-items: center; justify-content: center; }
+.szc-cimg img { width: 100%; height: 100%; object-fit: cover; display: block; position: relative; z-index: 1; }
+.szc-cimg span { position: absolute; font-size: 26px; }
+.szc-ctext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.szc-ctext b { font-size: 14.5px; color: var(--ink); line-height: 1.35; }
+.szc-ctext small { font-size: 12px; color: #8a7256; }
+.szc-badges { display: flex; gap: 4px; flex-wrap: wrap; }
+.szc-badge { font-size: 11px; border-radius: 6px; padding: 2px 6px; color: #fff; }
+.szc-badge.day { background: #5b8c2a; }
+.szc-badge.night { background: #3b4a8c; }
+.szc-badge.free { background: #2f855a; }
+.szc-badge.paid { background: #b76e00; }
+.szc-call { flex: none; width: 40px; height: 40px; border-radius: 50%; background: #1f7a4d; color: #fff; display: flex; align-items: center; justify-content: center; text-decoration: none; font-size: 18px; }
+.szc-foot { padding: 8px 16px calc(var(--safe-b, 0px) + 10px); border-top: 1px solid rgba(201,164,92,.4); text-align: center; background: #fbf5e8; }
+.szc-more { border: none; background: transparent; color: #8c3a1f; font-size: 13.5px; font-weight: 700; cursor: pointer; padding: 6px 10px; text-decoration: underline; }
+#dcats button.dcamp { border-color: #276749; color: #1f5c39; font-weight: 700; }
+#dcats button.dcamp.on { background: #276749; color: #fff; }
+@media (min-width: 768px) {
+  .szcamp-panel .szc-sheet { bottom: auto; top: 50%; transform: translate(-50%, -50%); border-radius: 22px; height: 86vh; }
+  .szc-cards { grid-template-columns: 1fr 1fr; }
+}
+
+/* ===== v9 fix: 隐藏的图层里 Leaflet 街道/营地标记会自己设 pointer-events:auto，
+   从街道地图返回深圳首页后，这些看不见的标记仍会截住点击（点区标签被当成点了旧地图）。
+   visibility:hidden 会被子元素继承且无法被覆盖，隐藏图层彻底不再接收点击。 ===== */
+.layer:not(.on) { visibility: hidden; transition: opacity .7s ease, visibility 0s linear .7s; }
+.layer.on { visibility: visible; }

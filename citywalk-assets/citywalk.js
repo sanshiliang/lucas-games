@@ -271,9 +271,38 @@ function amap(s){if(!s.lat||!s.lng)return '';var r=s.rating?' <span class="rt">�
 document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a.amapbtn[data-am]');if(!a)return;var ua=navigator.userAgent||'',ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),and=/Android/.test(ua);if(!ios&&!and)return;e.preventDefault();var n=encodeURIComponent(a.dataset.n),la=a.dataset.lat,lo=a.dataset.lng,nav=a.dataset.am==='nav',sc;if(ios)sc=nav?'iosamap://path?sourceApplication=lucas&dname='+n+'&dlat='+la+'&dlon='+lo+'&dev=0&t=0':'iosamap://viewMap?sourceApplication=lucas&poiname='+n+'&lat='+la+'&lon='+lo+'&dev=0';else sc=nav?'androidamap://route?sourceApplication=lucas&dname='+n+'&dlat='+la+'&dlon='+lo+'&dev=0&t=0':'androidamap://viewMap?sourceApplication=lucas&poiname='+n+'&lat='+la+'&lon='+lo+'&dev=0';var left=false,web=a.href;function h(){if(document.visibilityState==='hidden')left=true}document.addEventListener('visibilitychange',h);window.addEventListener('pagehide',function(){left=true},{once:true});window.addEventListener('blur',function(){left=true},{once:true});window.__amapLast=sc;location.href=sc;setTimeout(function(){document.removeEventListener('visibilitychange',h);if(!left&&document.visibilityState==='visible')location.href=web},1500)},true);
 function gal(s,lazy){var n=((D.EX||{})[s.id])||0;if(!n)return photo(s.id,s,lazy);var h='<div class="gal">'+'<div class="gi">'+photo(s.id,s,lazy)+'</div>';for(var i=2;i<=n+1;i++)h+='<div class="gi"><img src="citywalk-assets/img/'+s.id+'_'+i+'.webp?v=2" loading="lazy" decoding="async" alt="'+esc(s.name)+'" onerror="this.parentNode.remove()"></div>';return h+'</div><span class="gcnt">1/'+(n+1)+' · 左右滑动</span>'}
 
+function isCampSpot(s){return !!(s && (s.isCamp || s.cat==='campsite'))}
+function campIsDay(s){return !!s && (s.stayType==='day' || (s.camp && s.camp.stayType==='day'))}
+function campPT(s){return s.campType || (s.camp && s.camp.priceType) || 'paid'}
+function campLive(s){
+  /* v8: 街道地图里的营地按 id 关联 window.CWCAMP.SPOTS，拿到电话/小红书搜索词等最新字段 */
+  var live=null, arr=(window.CWCAMP&&window.CWCAMP.SPOTS)||[];
+  for(var i=0;i<arr.length;i++){if(arr[i].id===s.id){live=arr[i];break}}
+  var base=s.camp||{};
+  if(!live)return base;
+  var o={};for(var k in base)o[k]=base[k];for(var k2 in live)o[k2]=live[k2];
+  return o;
+}
+function campContactStreet(s,c){
+  var free=c.priceType==='free'||c.priceType==='low';
+  var q=c.xhsQuery||String(s.name||'').replace(/[（(][^）)]*[）)]/g,'');
+  var h='<div class="camp-contact street'+(free?' free':'')+'"><div class="cc-title">📞 联系与预约 · 查看实测</div>';
+  if(c.phone){
+    h+='<a class="cc-btn cc-tel" href="tel:'+String(c.phone).replace(/[^\d+]/g,'')+'">📞 一键拨打电话（'+esc(c.phone)+'）</a>';
+    if(c.phoneLabel)h+='<div class="cc-note">'+esc(c.phoneLabel)+'</div>';
+  }else{
+    h+='<div class="cc-note cc-nophone">暂未查到公开的官方电话，建议通过下方小红书查看最新联系方式</div>';
+  }
+  if(c.miniProgram)h+='<button type="button" class="cc-btn cc-mini" data-cc-copy="'+esc(c.miniProgram)+'">💬 预约小程序：'+esc(c.miniProgram)+'（点此复制）</button>';
+  if(c.bookTip)h+='<div class="cc-tip">💬 预约方式：'+esc(c.bookTip)+'</div>';
+  h+='<a class="cc-btn cc-xhs'+(free?' main':'')+'" href="https://www.xiaohongshu.com/search_result?keyword='+encodeURIComponent(q)+'" target="_blank" rel="noopener noreferrer">📕 去小红书查看更多信息</a>';
+  h+='</div>';
+  return h;
+}
 function campBlock(s){
-  var c = s && s.camp;
-  if(!c) return '';
+  if(!(s && (s.camp || s.isCamp))) return '';
+  var c = campLive(s);
+  if(!c || !c.priceType && !s.camp) return '';
   var badgeCls = c.priceType==='free' ? 'free' : (c.priceType==='low' ? 'low' : 'paid');
   return '<div class="cw-camp-box">'+
     '<div class="cw-camp-head"><span class="cw-camp-badge '+badgeCls+'">⛺ '+esc(c.priceLabel||c.level||'过夜露营')+'</span>'+(c.source?'<span class="cw-camp-src">'+esc(c.source)+'</span>':'')+'</div>'+
@@ -287,6 +316,7 @@ function campBlock(s){
     (c.beginnerReason?'<div class="cw-camp-why">✨ <b>适合新手过夜：</b>'+esc(c.beginnerReason)+'</div>':'')+
     (c.tips?'<div class="cw-camp-tip">💡 <b>避坑贴士：</b>'+esc(c.tips)+'</div>':'')+
     '<button class="cw-camp-planbtn" data-campplan="'+esc(s.id)+'">📕 一键生成 2天1夜露营攻略</button>'+
+    campContactStreet(s,c)+
   '</div>';
 }
 document.addEventListener('click',function(e){
@@ -392,9 +422,10 @@ function openDrawer(id){var o=areaOf(id||cur);if(!o)return;dcat='all';renderDraw
 function renderDrawer(id){var o=areaOf(id),a=o.a,spots=a.spots||[];
   $('dtitle').textContent=a.name.replace(/（.*?）/g,'')+' · 全部景点 '+spots.length+' 处';
   var cats=[];spots.forEach(function(s){var c=s.catL||(s.more?'其他':'精选');if(cats.indexOf(c)<0)cats.push(c)});
-  $('dcats').innerHTML='<button data-c="__near" class="near'+(dsort==='near'?' on':'')+'">📍 离我近</button><button data-c="all" class="'+(dcat==='all'?'on':'')+'">全部</button>'+cats.map(function(c){return '<button data-c="'+esc(c)+'" class="'+(dcat===c?'on':'')+'">'+esc(c)+'</button>'}).join('');
+  var dcamps=spots.filter(isCampSpot);
+  $('dcats').innerHTML='<button data-c="__near" class="near'+(dsort==='near'?' on':'')+'">📍 离我近</button><button data-c="all" class="'+(dcat==='all'?'on':'')+'">全部</button>'+(dcamps.length?'<button data-c="__camp" class="dcamp'+(dcat==='__camp'?' on':'')+'">⛺ 本区露营 ('+dcamps.length+')</button>':'')+cats.map(function(c){return '<button data-c="'+esc(c)+'" class="'+(dcat===c?'on':'')+'">'+esc(c)+'</button>'}).join('');
   [].forEach.call($('dcats').querySelectorAll('button'),function(b){b.onclick=function(){var c=b.getAttribute('data-c');if(c==='__near'){dsort=dsort==='near'?'def':'near'}else dcat=c;renderDrawer(id)}});
-  var list=spots.filter(function(s){return dcat==='all'||(s.catL||(s.more?'其他':'精选'))===dcat});
+  var list=spots.filter(function(s){return dcat==='all'||(dcat==='__camp'?isCampSpot(s):(s.catL||(s.more?'其他':'精选'))===dcat)});
   if(dsort==='near')list=list.slice().sort(function(a,b){return (a.h?a.h.km:9999)-(b.h?b.h.km:9999)});
   $('dlist').innerHTML=list.map(function(s){var v=s.v||{};return '<div class="ditem" data-s="'+s.id+'"><div class="dth">'+photo(s.id,s,true)+(window.CWJ&&CWJ.badge?CWJ.badge(s.id):'')+'</div><div class="dtx"><b>'+esc(s.name)+(s.approx?' <small class="ap">≈ 约</small>':'')+'</b><small>'+esc(v.ok?(v.h+' · '+v.t):'出发前查官方公众号')+'</small>'+(s.st||s.h?'<small class="hs">'+(s.st?'📍'+esc(s.st)+' ':'')+hshort(s)+'</small>':'')+(s.more&&!s.official?'<small class="vwarn">来源非官方，出发前查官方公众号</small>':'')+'</div></div>'}).join('');
   [].forEach.call($('dlist').querySelectorAll('.ditem'),function(el){el.onclick=function(){var sid=el.getAttribute('data-s');$('drawer').classList.remove('on');if(window.CWMAP&&CWMAP.mode()==='list')CWMAP.setMode('map');if(cur!==id){goScene(id,null);setTimeout(function(){openGuide(sid)},1200)}else openGuide(sid)}});
@@ -539,12 +570,13 @@ window.CWMAP=(function(){
   }
   function matchCamp(s){
     if(campFilter==='all') return true;
-    var isC = !!(s.isCamp || catOf(s)==='campsite');
-    if(!isC) return false;
+    if(!isCampSpot(s)) return false;
     if(campFilter==='camp') return true;
-    var pt = s.campType || (s.camp && s.camp.priceType) || 'paid';
+    var day=campIsDay(s), pt=campPT(s);
+    if(campFilter==='overnight') return !day;
+    if(campFilter==='day') return day;
     if(campFilter==='free') return pt==='free' || pt==='low';
-    if(campFilter==='paid') return pt==='paid';
+    if(campFilter==='paid') return pt==='paid' && !day;
     return true;
   }
   function visible(){return spots.filter(function(s){return (!filter||s.st===filter)&&matchCamp(s)})}
@@ -557,18 +589,20 @@ window.CWMAP=(function(){
       var sc=el('scene');
       if(sc) sc.appendChild(bar);
     }
-    var camps=spots.filter(function(s){return s.isCamp||catOf(s)==='campsite'});
-    if(!camps.length){
-      bar.innerHTML='<button class="cw-cf-btn" data-cf="global">⛺ 查看华南全部过夜露营</button>';
-      bar.querySelector('button').onclick=function(){if(window.CWGD&&window.CWGD.openCamps)window.CWGD.openCamps('all')};
-      return;
-    }
-    var freeN=camps.filter(function(s){var pt=s.campType||(s.camp&&s.camp.priceType)||'paid';return pt==='free'||pt==='low'}).length;
-    var paidN=camps.length-freeN;
-    var h='<button class="cw-cf-btn'+(campFilter==='all'?' on':'')+'" data-cf="all">全部 ('+spots.length+')</button>'+
-      '<button class="cw-cf-btn camp'+(campFilter!=='all'?' on':'')+'" data-cf="camp">⛺ 过夜露营 ('+camps.length+')</button>';
+    var camps=spots.filter(isCampSpot);
+    if(!camps.length){ bar.innerHTML=''; bar.classList.remove('on'); return; }
+    bar.classList.add('on');
+    var inStreet=camps.filter(function(s){return !filter||s.st===filter});
+    var dayN=inStreet.filter(campIsDay).length;
+    var overN=inStreet.length-dayN;
+    var freeN=inStreet.filter(function(s){var pt=campPT(s);return pt==='free'||pt==='low'}).length;
+    var paidN=inStreet.filter(function(s){return campPT(s)==='paid'&&!campIsDay(s)}).length;
+    var h='<button class="cw-cf-btn'+(campFilter==='all'?' on':'')+'" data-cf="all">全部 ('+(filter?spots.filter(function(s){return s.st===filter}).length:spots.length)+')</button>'+
+      '<button class="cw-cf-btn camp'+(campFilter!=='all'?' on':'')+'" data-cf="camp">⛺ 本区露营 ('+inStreet.length+')</button>';
     if(campFilter!=='all'){
       h+='<button class="cw-cf-sub'+(campFilter==='camp'?' on':'')+'" data-cf="camp">全部露营</button>'+
+        '<button class="cw-cf-sub'+(campFilter==='overnight'?' on':'')+'" data-cf="overnight">🌙 可过夜 ('+overN+')</button>'+
+        (dayN?'<button class="cw-cf-sub'+(campFilter==='day'?' on':'')+'" data-cf="day">🌳 公园帐篷区·日间 ('+dayN+')</button>':'')+
         '<button class="cw-cf-sub'+(campFilter==='free'?' on':'')+'" data-cf="free">🆓 免费·小众 ('+freeN+')</button>'+
         '<button class="cw-cf-sub'+(campFilter==='paid'?' on':'')+'" data-cf="paid">🏕️ 付费·拎包 ('+paidN+')</button>';
     }
@@ -599,11 +633,11 @@ window.CWMAP=(function(){
     });
   }
   function setFilter(n){filter=n;Object.keys(streetPoly).forEach(function(k){var p=streetPoly[k];p.setStyle({fillColor:(n&&k===n)?'#f3b6b0':p._base,fillOpacity:(n&&k!==n)?.55:.95,weight:(n&&k===n)?2.6:1.4,color:(n&&k===n)?'#9e1b2c':'#c4a566'});if(n&&k===n)p.bringToFront()});
-    closeCard();renderPins();var bar=el('mfilter');
+    closeCard();renderPins();renderCampBar();var bar=el('mfilter');
     if(n){var c=visible().length;bar.innerHTML='<span>📍 '+esc(n)+(curIsGD?'':'街道')+' · '+c+' 处</span><button id="mfx" aria-label="清除">✕</button>';bar.classList.add('on');el('mfx').onclick=function(){setFilter(null)};
       if(c){map.fitBounds(L.latLngBounds(visible().map(function(s){return [s.lat,s.lng]})),{paddingTopLeft:[50,200],paddingBottomRight:[50,150],maxZoom:14})}}
     else bar.classList.remove('on')}
-  function card(s){var sd=(s.st&&!s.isCamp)?'<span class="cst">📍 '+esc(s.st)+(curIsGD?'':'街道')+'</span>':'';var c=catOf(s);
+  function card(s){var sd=s.st?'<span class="cst">📍 '+esc(s.st)+(curIsGD?'':'街道')+'</span>':'';var c=catOf(s);
     return '<button class="pcx" id="pcx" aria-label="关闭">✕</button><div class="pcim">'+gal(s,false)+'</div><div class="pcbx"><h4>'+esc(s.name)+'</h4><div class="pcm">'+sd+'<span class="cst" style="border-color:'+(COL[c]||'#c9a45c')+'">'+(CATI[c]||'')+' '+esc(s.catL||CATN[c]||'')+'</span></div>'+(window.CWJ?CWJ.section(s):'')+
       (hline(s)?'<div class="hline">'+hline(s)+'</div>':'')+campBlock(s)+vblock(s)+(pcredit(s.id)||'')+'<div class="phc">📍 距离和时间按你的当前位置估算（仅本地计算，不上传），仅供参考</div>'+amap(s)+'<button class="mapbtn" id="pcgo">📜 看完整攻略</button></div>'}
   function select(id){var s=spots.filter(function(x){return x.id===id})[0];if(!s)return;selId=id;renderPins();var c=el('pcard');c.innerHTML=card(s);c.classList.add('on');c.scrollTop=0;el('scene').classList.add('pc');var af=el('cwAskFloat');if(af)af.classList.add('collapsed');
@@ -637,14 +671,14 @@ window.CWMAP=(function(){
     [].forEach.call(el('mtog').querySelectorAll('button[data-m]'),function(b){b.onclick=function(){setMode(b.getAttribute('data-m'))}});
   }
   document.addEventListener('DOMContentLoaded',bind);if(document.readyState!=='loading')bind();
-  return {enter:enter,setMode:setMode,select:select,refresh:function(){renderPins()},mode:function(){return mode},dbg:function(){return {map:map,filter:filter}}};
+  return {setCampFilter:function(f){campFilter=f||'all';closeCard();renderCampBar();renderPins();var vis=visible();if(vis.length&&map){map.fitBounds(L.latLngBounds(vis.map(function(s){return [s.lat,s.lng]})),{paddingTopLeft:[40,210],paddingBottomRight:[40,120],maxZoom:13})}},campFilter:function(){return campFilter},enter:enter,setMode:setMode,select:select,refresh:function(){renderPins()},mode:function(){return mode},dbg:function(){return {map:map,filter:filter}}};
 })();
 
 /* ---------- init ---------- */
 buildWorld(); relayout(); setTimeout(relayout,60);
 if(!isWide()){ $('panhint').classList.add('on'); setTimeout(function(){$('panhint').classList.remove('on')},2600); }
 var hh=location.hash.replace('#','');if(hh&&areaOf(hh))setTimeout(function(){goScene(hh,null)},300);
-var cdb=$('campDockBtn');if(cdb)cdb.onclick=function(){if(window.CWGD&&window.CWGD.openCamps)window.CWGD.openCamps('all')};
+var cdb=$('campDockBtn');if(cdb)cdb.onclick=function(){if(window.CWGD&&window.CWGD.openSzCamps)window.CWGD.openSzCamps();else if(window.CWGD&&window.CWGD.openCamps)window.CWGD.openCamps('all')};
 
 /* ---------- v6: 地图「⟲ 复位」与双击复位 ---------- */
 (function(){
@@ -673,3 +707,15 @@ var cdb=$('campDockBtn');if(cdb)cdb.onclick=function(){if(window.CWGD&&window.CW
 
 window.__cw={go:goScene,openGuide:openGuide,closeGuide:closeGuide,setView:setView,route:function(){return rl?rl.getLayers().length:0},cur:function(){return cur}};
 })();
+document.addEventListener('click',function(e){
+  var b=e.target.closest&&e.target.closest('[data-cc-copy]');
+  if(!b||b.closest('#campSheet'))return;
+  e.stopPropagation();
+  var text=b.getAttribute('data-cc-copy'), msg='已复制小程序名，打开微信搜索即可预约';
+  if(window.CWCampContact&&window.CWCampContact.toast){
+    var t=window.CWCampContact;
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(function(){t.toast(msg)},function(){t.toast('请手动复制：'+text)});else t.toast('请手动复制：'+text);
+    return;
+  }
+  try{navigator.clipboard.writeText(text)}catch(err){}
+});

@@ -2463,3 +2463,443 @@ window.CWCAMP = {
     };
   }
 };
+
+/* v3-contact: 营地联系方式与小红书搜索词。phone 只填公开可查证的电话，查不到留空；miniProgram 未查到明确官方小程序名则留空 */
+(function(){
+  var X={
+    "camp_xingyuedu": {
+      "xhsQuery": "珠海横琴星乐度露营小镇",
+      "phone": "0756-8119888",
+      "phoneLabel": "园区咨询/订票电话",
+      "phoneSrc": "横琴通·星乐度露营小镇介绍页（订票电话）",
+      "miniProgram": "",
+      "bookTip": "微信公众号「星乐度露营度假区」→ 服务中心 → 住宿预定"
+    },
+    "camp_xichong_darksky": {
+      "xhsQuery": "深圳西涌暗夜社区露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_qixingwan": {
+      "xhsQuery": "深圳大鹏七星湾露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_nanao_sapphire": {
+      "xhsQuery": "深圳南澳蓝宝石沙滩露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_guanhu": {
+      "xhsQuery": "深圳大鹏官湖较场尾露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_jingui": {
+      "xhsQuery": "深圳坪山金龟露营小镇",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_maluanshan": {
+      "xhsQuery": "深圳坪山马峦山露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_guangming": {
+      "xhsQuery": "深圳光明欢乐田园露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_songshanhu": {
+      "xhsQuery": "东莞松山湖松湖烟雨露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_shuilianshan": {
+      "xhsQuery": "东莞水濂山露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_luofushan": {
+      "xhsQuery": "惠州罗浮山露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_nankunshan": {
+      "xhsQuery": "惠州南昆山露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_shuangyuewan": {
+      "xhsQuery": "惠州双月湾露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_xunliaowan": {
+      "xhsQuery": "惠州巽寮湾露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_xitou": {
+      "xhsQuery": "广州从化溪头村露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_baishuizhai": {
+      "xhsQuery": "广州增城白水寨露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_beiji": {
+      "xhsQuery": "广州花都北迹露营1号",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "有第三方平台标注“暂停营业”，出发前务必先电话或小红书确认是否开放"
+    },
+    "camp_yingxi": {
+      "xhsQuery": "清远英西峰林露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_beijiang": {
+      "xhsQuery": "清远北江露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_meideluhu": {
+      "xhsQuery": "佛山高明美的鹭湖露营",
+      "phone": "0757-88807686",
+      "phoneLabel": "美的鹭湖森林度假区电话",
+      "phoneSrc": "佛山本地宝·美的鹭湖森林度假区电话",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_dinglongwan": {
+      "xhsQuery": "吴川鼎龙湾露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_naozhou": {
+      "xhsQuery": "湛江硇洲岛露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_huguangyan": {
+      "xhsQuery": "湛江湖光岩露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_romantic_coast": {
+      "xhsQuery": "茂名浪漫海岸露营",
+      "phone": "0668-5898799",
+      "phoneLabel": "浪漫海岸度假区票务咨询",
+      "phoneSrc": "携程攻略·浪漫海岸国际旅游度假区官方电话",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_firstbeach": {
+      "xhsQuery": "茂名中国第一滩露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_xinyi_shuanghe": {
+      "xhsQuery": "信宜山水双合天马山露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_cz_mingshi": {
+      "xhsQuery": "崇左明仕田园露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_cz_detian": {
+      "xhsQuery": "崇左德天瀑布露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_bama": {
+      "xhsQuery": "广西巴马甲篆露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_yangshuo_yulong": {
+      "xhsQuery": "阳朔遇龙河露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_lijiang_xingping": {
+      "xhsQuery": "阳朔兴坪漓江露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_beihai_yintan": {
+      "xhsQuery": "北海银滩露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_weizhou": {
+      "xhsQuery": "涠洲岛滴水丹屏露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_shimeiwan": {
+      "xhsQuery": "万宁石梅湾露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_wanning_qiaohai": {
+      "xhsQuery": "万宁桥海牧场露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_sanya_houhai": {
+      "xhsQuery": "三亚后海露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_wenchang_rocket": {
+      "xhsQuery": "文昌淇水湾露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "暂未查到公开的官方预约小程序，可在微信/美团搜营地或所在景区名称预约，或先看小红书最新评价"
+    },
+    "camp_free_baishawan": {
+      "xhsQuery": "深圳大鹏白沙湾公园露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "多为公园/海滩/村庄开放点，一般无需预约；出发前在小红书搜最新实拍，确认能否过夜和停车规定"
+    },
+    "camp_free_shayucong": {
+      "xhsQuery": "深圳大鹏沙鱼涌露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "多为公园/海滩/村庄开放点，一般无需预约；出发前在小红书搜最新实拍，确认能否过夜和停车规定"
+    },
+    "camp_free_qishili": {
+      "xhsQuery": "深圳大鹏企石离沙滩露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "多为公园/海滩/村庄开放点，一般无需预约；出发前在小红书搜最新实拍，确认能否过夜和停车规定"
+    },
+    "camp_free_heipaijiao": {
+      "xhsQuery": "惠州盐洲岛黑排角露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "多为公园/海滩/村庄开放点，一般无需预约；出发前在小红书搜最新实拍，确认能否过夜和停车规定"
+    },
+    "camp_free_dayawan_mangrove": {
+      "xhsQuery": "惠州大亚湾红树林公园露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "多为公园/海滩/村庄开放点，一般无需预约；出发前在小红书搜最新实拍，确认能否过夜和停车规定"
+    },
+    "camp_free_pingshan_tan": {
+      "xhsQuery": "惠州惠阳平潭公园露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "多为公园/海滩/村庄开放点，一般无需预约；出发前在小红书搜最新实拍，确认能否过夜和停车规定"
+    },
+    "camp_free_longmen_shangdong": {
+      "xhsQuery": "惠州龙门上东村温泉露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "多为公园/海滩/村庄开放点，一般无需预约；出发前在小红书搜最新实拍，确认能否过夜和停车规定"
+    },
+    "camp_free_zh_pingsha": {
+      "xhsQuery": "珠海平沙新城中心公园露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "多为公园/海滩/村庄开放点，一般无需预约；出发前在小红书搜最新实拍，确认能否过夜和停车规定"
+    },
+    "camp_free_zh_jinshatan": {
+      "xhsQuery": "珠海金湾金沙滩露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "多为公园/海滩/村庄开放点，一般无需预约；出发前在小红书搜最新实拍，确认能否过夜和停车规定"
+    },
+    "camp_free_zh_pingsha_wetland": {
+      "xhsQuery": "珠海平沙湿地公园露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "多为公园/海滩/村庄开放点，一般无需预约；出发前在小红书搜最新实拍，确认能否过夜和停车规定"
+    },
+    "camp_free_gz_gaopu": {
+      "xhsQuery": "广州增城高埔水库露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "多为公园/海滩/村庄开放点，一般无需预约；出发前在小红书搜最新实拍，确认能否过夜和停车规定"
+    },
+    "camp_free_gz_menghuabu": {
+      "xhsQuery": "广州增城蒙花布村露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "多为公园/海滩/村庄开放点，一般无需预约；出发前在小红书搜最新实拍，确认能否过夜和停车规定"
+    },
+    "camp_free_qy_huadou": {
+      "xhsQuery": "清远花兜水库露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "多为公园/海滩/村庄开放点，一般无需预约；出发前在小红书搜最新实拍，确认能否过夜和停车规定"
+    },
+    "camp_free_qy_panjiadong": {
+      "xhsQuery": "清远潘家洞水库露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "多为公园/海滩/村庄开放点，一般无需预约；出发前在小红书搜最新实拍，确认能否过夜和停车规定"
+    },
+    "camp_free_zj_huguangpark": {
+      "xhsQuery": "湛江湖光公园露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "多为公园/海滩/村庄开放点，一般无需预约；出发前在小红书搜最新实拍，确认能否过夜和停车规定"
+    },
+    "camp_free_zj_binhu": {
+      "xhsQuery": "湛江滨湖公园露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "多为公园/海滩/村庄开放点，一般无需预约；出发前在小红书搜最新实拍，确认能否过夜和停车规定"
+    },
+    "camp_free_zj_donghaidao": {
+      "xhsQuery": "湛江东海岛龙海天露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "多为公园/海滩/村庄开放点，一般无需预约；出发前在小红书搜最新实拍，确认能否过夜和停车规定"
+    },
+    "camp_free_zj_hedi": {
+      "xhsQuery": "湛江廉江鹤地银湖露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "多为公园/海滩/村庄开放点，一般无需预约；出发前在小红书搜最新实拍，确认能否过夜和停车规定"
+    },
+    "camp_free_mm_tongziwan": {
+      "xhsQuery": "茂名童子湾露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "多为公园/海滩/村庄开放点，一般无需预约；出发前在小红书搜最新实拍，确认能否过夜和停车规定"
+    },
+    "camp_free_gl_langzhou": {
+      "xhsQuery": "桂林漓江源头浪洲村露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "多为公园/海滩/村庄开放点，一般无需预约；出发前在小红书搜最新实拍，确认能否过夜和停车规定"
+    },
+    "camp_free_gl_qixing": {
+      "xhsQuery": "桂林七星汽车露营地",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "多为公园/海滩/村庄开放点，一般无需预约；出发前在小红书搜最新实拍，确认能否过夜和停车规定"
+    },
+    "camp_free_bh_yintan66": {
+      "xhsQuery": "北海银滩66赶海基地露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "多为公园/海滩/村庄开放点，一般无需预约；出发前在小红书搜最新实拍，确认能否过夜和停车规定"
+    },
+    "camp_free_bh_dadunhai": {
+      "xhsQuery": "北海大墩海露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "多为公园/海滩/村庄开放点，一般无需预约；出发前在小红书搜最新实拍，确认能否过夜和停车规定"
+    },
+    "camp_free_fcg_shanxin": {
+      "xhsQuery": "防城港企沙山新沙滩露营",
+      "phone": "18277063163",
+      "phoneLabel": "港口区山新汽车营地（官方通告）",
+      "phoneSrc": "防城港市旅居车管理通告附件·已开放旅居车营地信息",
+      "miniProgram": "",
+      "bookTip": "多为公园/海滩/村庄开放点，一般无需预约；出发前在小红书搜最新实拍，确认能否过夜和停车规定"
+    },
+    "camp_free_hn_qishuiwan": {
+      "xhsQuery": "海南文昌淇水湾露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "多为公园/海滩/村庄开放点，一般无需预约；出发前在小红书搜最新实拍，确认能否过夜和停车规定"
+    },
+    "camp_free_hn_boao": {
+      "xhsQuery": "海南琼海博鳌露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "多为公园/海滩/村庄开放点，一般无需预约；出发前在小红书搜最新实拍，确认能否过夜和停车规定"
+    },
+    "camp_free_hn_tonggang": {
+      "xhsQuery": "海南陵水铜港露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "多为公园/海滩/村庄开放点，一般无需预约；出发前在小红书搜最新实拍，确认能否过夜和停车规定"
+    },
+    "camp_free_hn_longgunhe": {
+      "xhsQuery": "海南万宁龙滚河露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "多为公园/海滩/村庄开放点，一般无需预约；出发前在小红书搜最新实拍，确认能否过夜和停车规定"
+    },
+    "camp_free_hn_haitanghe": {
+      "xhsQuery": "三亚海棠河公园露营",
+      "phone": "",
+      "miniProgram": "",
+      "bookTip": "多为公园/海滩/村庄开放点，一般无需预约；出发前在小红书搜最新实拍，确认能否过夜和停车规定"
+    }
+  };
+  var S=(window.CWCAMP&&window.CWCAMP.SPOTS)||[];
+  for(var i=0;i<S.length;i++){var o=X[S[i].id];if(!o)continue;for(var k in o)S[i][k]=o[k]}
+  window.CWCAMP.CONTACT=X;
+})();
+
+/* v4-sz: 深圳各区公园帐篷区（日间/指定区）并入露营库，供详情弹层、联系/小红书按钮与深圳露营总览使用 */
+(function(){
+  var C=window.CWCAMP; if(!C)return;
+  var SZ=(window.CW&&window.CW.SZ)||[];
+  var DN={}; SZ.forEach(function(d){DN[d.id]=d.name.replace(/（.*?）/g,'')});
+  var XHS={"szt_ba_baoanpark": "深圳宝安公园露营", "szt_ba_boji": "深圳簕杜鹃谷公园露营", "szt_ba_fenghuangshan": "深圳宝安凤凰山森林公园露营", "szt_ba_shiyanhu": "深圳石岩湖湿地公园露营", "szt_ba_haibin": "深圳宝安海滨广场露营", "szt_ba_jiangangshan": "深圳尖岗山公园露营", "szt_ba_haoxianghu": "深圳蚝乡湖公园露营", "szt_ft_center": "深圳中心公园露营", "szt_ft_lizhi": "深圳荔枝公园露营", "szt_ft_lianhua": "深圳莲花山公园露营", "szt_ft_bijiashan": "深圳笔架山公园露营", "szt_ft_meilin": "深圳梅林公园露营", "szt_lh_donghu": "深圳东湖公园露营", "szt_lh_honghu": "深圳洪湖公园露营", "szt_lh_tiyu": "深圳罗湖体育休闲公园露营", "szt_ns_szbay": "深圳湾公园露营", "szt_ns_dashahe": "深圳大沙河公园露营", "szt_lg_dayun": "深圳大运公园露营", "szt_lg_longcheng": "深圳龙城公园露营", "szt_lg_honghualing": "深圳龙岗红花岭公园露营", "szt_lhua_guanhuzx": "深圳观湖中心公园露营", "szt_lhua_baishilong": "深圳白石龙音乐公园露营", "szt_lhua_beizhan": "深圳北站中心公园露营", "szt_lhua_yangtai": "深圳阳台山森林公园露营", "szt_gm_honghuashan": "深圳光明红花山公园露营", "szt_gm_minghu": "深圳光明明湖公园露营", "szt_ps_center": "深圳坪山中心公园露营", "szt_ps_kids": "深圳坪山儿童公园露营", "szt_yt_enshang": "深圳盐田恩上湿地公园露营", "szt_dp_yinye": "深圳坝光银叶树湿地园露营"};
+  C.SZ_DISTRICTS=SZ.map(function(d){return {id:d.id,name:DN[d.id]}});
+  SZ.forEach(function(d){
+    (d.spots||[]).forEach(function(s){
+      if(!(s.isCamp||s.cat==='campsite'))return;
+      var ex=null; for(var i=0;i<C.SPOTS.length;i++){if(C.SPOTS[i].id===s.id){ex=C.SPOTS[i];break}}
+      if(ex){ex.cid='sz';ex.szDistrict=d.id;ex.szDistrictName=DN[d.id];ex.st=s.st;ex.stayType=ex.stayType||'overnight';return}
+      var c=s.camp||{};
+      var o={id:s.id,name:s.name,city:'深圳',cid:'sz',did:d.id,szDistrict:d.id,szDistrictName:DN[d.id],st:s.st,area:'sz',lat:s.lat,lng:s.lng,
+        priceType:c.priceType||'free',stayType:s.stayType||c.stayType||(s.id.indexOf('szt_')===0?'day':'overnight'),priceLabel:c.priceLabel||s.priceLabel,
+        level:c.level,cost:c.cost,surface:c.surface,toilet:c.toilet,water:c.water,carAccess:c.carAccess,fireRule:c.fireRule,
+        facilities:c.facilities||[],play:c.play||s.play,beginnerReason:c.beginnerReason,tips:c.tips,tags:s.tags||[],source:c.source,
+        img:s.img||null,phone:'',miniProgram:'',
+        bookTip:'公园帐篷区为日间开放，免费免预约；夜间是否闭园以公园公告为准，不能过夜',
+        xhsQuery:XHS[s.id]||s.name.replace(/帐篷区.*$/,'')+'露营'};
+      if(s.id==='dp-19'){o.stayType='overnight';o.priceType='paid';o.priceLabel='收费露营地';o.bookTip='出发前在微信/美团搜“东涌露营地”确认营位与预约';o.xhsQuery='深圳大鹏东涌露营地';o.cost=(s.v&&s.v.t)||'';}
+      C.SPOTS.push(o);
+    });
+  });
+  C.szCamps=function(){return C.SPOTS.filter(function(c){return c.cid==='sz'&&c.szDistrict})};
+})();
