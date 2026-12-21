@@ -3,14 +3,14 @@
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 
-var V='?v=2';
+var V='?v=3';
 var INDEX=null, idxLoading=false, idxCbs=[];
 var CITIES_CACHE=window.CWGD_CITY=window.CWGD_CITY||{};
 var DIST_MAP={}; // districtId -> { city, district }
 var gdMap=null, gdPolys=null, gdLabs=null, gdRegion='all';
 var cityMap=null, cityPolys=null, cityLabs=null, activeCity=null;
 var PAL=['#f7ead0','#f4dcc6','#ece3c4','#e2ebd2','#f2d9d9','#e6dfcd','#f1e3b8','#dcebe8'];
-var REG_LABEL={all:'全部',prd:'珠三角',hkmo:'港澳',east:'粤东',west:'粤西',north:'粤北',far:'省外远途'};
+var REG_LABEL={all:'全部',prd:'珠三角',hkmo:'港澳',hainan:'海南岛',guangxi:'广西',west:'粤西',east:'粤东',north:'粤北',far:'远途收藏'};
 
 function ensureIndex(cb){
   if(window.CWGD_INDEX){INDEX=window.CWGD_INDEX;return cb(INDEX)}
@@ -53,7 +53,7 @@ function multi(rs){return (rs||[]).map(function(r){return [r]})}
 
 function initGdMap(){
   if(gdMap)return;
-  gdMap=L.map('gdmap',{zoomControl:false,attributionControl:false,zoomSnap:.25,zoomDelta:.75,minZoom:5.5,maxZoom:11,bounceAtZoomLimits:false});
+  gdMap=L.map('gdmap',{zoomControl:false,attributionControl:false,zoomSnap:.25,zoomDelta:.75,minZoom:4.5,maxZoom:11,bounceAtZoomLimits:false});
   gdPolys=L.layerGroup().addTo(gdMap);
   gdLabs=L.layerGroup().addTo(gdMap);
   L.control.zoom({position:'bottomright',zoomInText:'＋',zoomOutText:'－'}).addTo(gdMap);
@@ -73,8 +73,9 @@ function renderGdLayer(){
   var allIds=Object.keys(INDEX.geo||{});
   allIds.forEach(function(cid, idx){
     var g=INDEX.geo[cid]; if(!g||!g.r||!g.r.length)return;
+    var isBG=(cid.indexOf('_')===0);
     var isSZ=(cid==='sz');
-    var active=!!showSet[cid];
+    var active=(!isBG)&&!!showSet[cid];
     var ci=cities.filter(function(x){return x.id===cid})[0];
     var fill=isSZ?'#f3c6bd':(active?PAL[idx%PAL.length]:'#eae0ca');
     var p=L.polygon(multi(g.r),{
@@ -108,16 +109,16 @@ function renderGdLayer(){
   }
   setTimeout(function(){
     gdMap.invalidateSize();
-    if(bounds.isValid()) gdMap.fitBounds(bounds,{padding:[18,18],animate:false});
+    if(bounds.isValid()) gdMap.fitBounds(bounds,{padding:[18,18],animate:true,duration:0.45});
   },50);
 
   // Render region filter pills
   var totSpots=302+cities.reduce(function(a,c){return a+c.sCount},0);
   var sub=$('gdSub');
-  if(sub)sub.textContent='广东省 21 市 + 香港 · 澳门，共 '+totSpots+' 处精选亲子去处（点任意城市看分区与街道地图）';
+  if(sub)sub.textContent='广东 21 市 + 港澳 + 海南岛 + 广西，共 '+totSpots+' 处精选亲子去处（点任意城市看分区与街道地图）';
 
   var pills=$('gdPills');
-  var keys=['all','prd','hkmo','east','west','north','far'];
+  var keys=['all','prd','hkmo','hainan','guangxi','west','east','north','far'];
   pills.innerHTML=keys.map(function(k){
     var n=k==='all'?(cities.length+1):(k==='far'?(INDEX.far||[]).length:(k==='prd'?cities.filter(function(c){return c.region==='prd'}).length+1:cities.filter(function(c){return c.region===k}).length));
     return '<button data-reg="'+k+'" class="'+(gdRegion===k?'on':'')+'">'+REG_LABEL[k]+' ('+n+')</button>';
@@ -271,6 +272,7 @@ if(document.readyState!=='loading')bind();
 function checkHash(){
   var h=(location.hash||'').replace('#','');
   if(h==='gd'||h==='near'){openGdLayer();return true}
+  if(h.indexOf('reg-')===0){gdRegion=h.slice(4);openGdLayer();return true}
   if(h.indexOf('city-')===0){openCity(h.slice(5));return true}
   if(h.indexOf('gd-')===0){
     var parts=h.split('-'); // gd-<cid>-<did>

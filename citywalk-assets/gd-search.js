@@ -13,7 +13,7 @@ function loadOne(cid, cb){
   if(loading[cid]){loading[cid].push(cb);return}
   loading[cid]=[cb];
   var sc=document.createElement('script');
-  sc.src='citywalk-assets/gd/cities/'+cid+'.js?v=2';
+  sc.src='citywalk-assets/gd/cities/'+cid+'.js?v=3';
   sc.onload=sc.onerror=function(){loaded[cid]=1;var q=loading[cid]||[];delete loading[cid];q.forEach(function(f){f()})};
   document.head.appendChild(sc);
 }
@@ -29,12 +29,13 @@ function norm(s){return String(s||'').toLowerCase().replace(/\s+/g,'')}
 function collect(q){
   q=norm(q); var res={cities:[],districts:[],spots:[]};
   if(!q)return res;
+  var REG_KW={prd:'珠三角广东',hkmo:'港澳香港澳门',east:'粤东广东',west:'粤西广东',north:'粤北广东',hainan:'海南岛海南省',guangxi:'广西壮族自治区广西'};
   var idx=window.CWGD_INDEX||{cities:[]};
-  (idx.cities||[]).forEach(function(c){if(norm(c.name+c.short).indexOf(q)>=0)res.cities.push(c)});
+  (idx.cities||[]).forEach(function(c){if(norm(c.name+c.short+(REG_KW[c.region]||'')).indexOf(q)>=0)res.cities.push(c)});
   var cache=window.CWGD_CITY||{};
   Object.keys(cache).forEach(function(cid){
     var c=cache[cid]; if(!c||!c.districts)return;
-    var cityHit=norm(c.name+(c.short||'')).indexOf(q)>=0;
+    var cityHit=norm(c.name+(c.short||'')+(REG_KW[c.region]||'')).indexOf(q)>=0;
     c.districts.forEach(function(d){
       var dHit=norm(d.name+(d.sub||'')).indexOf(q)>=0;
       if(dHit||cityHit)res.districts.push({c:c,d:d});
@@ -86,7 +87,7 @@ function goSpot(cid,did,sid){
 }
 function mount(host, id){
   var w=document.createElement('div'); w.className='gds-wrap';
-  w.innerHTML='<span class="gds-ico">🔍</span><input id="'+id+'" class="gds-input" type="search" autocomplete="off" placeholder="搜索城市、分区或地点，如：吴川、湛江" aria-label="搜索地点">';
+  w.innerHTML='<span class="gds-ico">🔍</span><input id="'+id+'" class="gds-input" type="search" autocomplete="off" placeholder="搜索城市/分区/地点，如：茂名、海南、三亚、桂林、涠洲岛" aria-label="搜索地点">';
   host.appendChild(w);
   return w.querySelector('input');
 }
