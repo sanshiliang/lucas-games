@@ -1,0 +1,474 @@
+/* 实时天气智能推荐 · 小红书攻略生成器 · 新手过夜露营 */
+.tp-entry-world {
+  position: fixed;
+  top: calc(var(--safe-t, 0px) + 12px);
+  right: 12px;
+  z-index: 45;
+  display: flex;
+  gap: 8px;
+}
+.tp-entry-gd {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.tp-btn {
+  border: 1.5px solid #c9a45c;
+  background: rgba(255, 251, 240, .94);
+  color: #3b2a1a;
+  font-weight: 700;
+  font-size: 13px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(55, 32, 10, .14);
+  backdrop-filter: blur(8px);
+  transition: transform .15s, background .15s;
+}
+.tp-btn:hover { background: #fff7e2; }
+.tp-btn:active { transform: scale(.96); }
+.tp-btn.primary {
+  background: linear-gradient(135deg, #a92032, #851625);
+  color: #fffdf7;
+  border-color: #7c1321;
+}
+.tp-btn.camp {
+  background: linear-gradient(135deg, #2d6a4f, #1e4d38);
+  color: #fffdf7;
+  border-color: #19402f;
+}
+
+@media (max-width: 720px) {
+  .tp-entry-world {
+    top: calc(var(--safe-t, 0px) + 92px);
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    gap: 6px;
+  }
+  .tp-entry-world .tp-btn { font-size: 12px; padding: 6px 11px; }
+  .gd-head { flex-wrap: wrap; }
+  .tp-entry-gd { width: 100%; justify-content: flex-start; margin-top: 4px; }
+  .tp-entry-gd .tp-btn { font-size: 12px; padding: 5px 10px; }
+}
+
+/* 主抽屉/弹层 */
+#tpOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 4200;
+  background: rgba(34, 20, 10, .54);
+  backdrop-filter: blur(4px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+#tpOverlay.on { display: flex; }
+
+.tp-sheet {
+  width: min(980px, 100%);
+  height: min(88vh, 840px);
+  background: #fbf4e4;
+  border: 1.5px solid #d9bf86;
+  border-radius: 20px;
+  box-shadow: 0 22px 60px rgba(30, 15, 5, .36);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: #362516;
+}
+@media (max-width: 720px) {
+  #tpOverlay { padding: 0; align-items: flex-end; }
+  .tp-sheet {
+    width: 100%;
+    height: 92vh;
+    border-radius: 20px 20px 0 0;
+    border-bottom: 0;
+  }
+}
+
+.tp-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px 10px;
+  background: linear-gradient(180deg, #f7ecd2, #f3e4c3);
+  border-bottom: 1px solid rgba(180, 145, 85, .35);
+  flex-shrink: 0;
+}
+.tp-tabs {
+  display: flex;
+  gap: 6px;
+  flex: 1;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tp-tabs::-webkit-scrollbar { display: none; }
+.tp-tab {
+  border: 1.5px solid #d3b87e;
+  background: rgba(255, 252, 245, .85);
+  color: #4f3a23;
+  font-weight: 700;
+  font-size: 13.5px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tp-tab.on {
+  background: #9e1b2c;
+  color: #fff;
+  border-color: #821422;
+  box-shadow: 0 3px 10px rgba(158, 27, 44, .22);
+}
+.tp-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1.5px solid #d3b87e;
+  background: #fffdf7;
+  color: #5b4126;
+  font-size: 16px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.tp-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 16px 24px;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 通用卡片与控件 */
+.tp-box {
+  background: #fffdf7;
+  border: 1px solid #e4d2a8;
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  box-shadow: 0 2px 8px rgba(70, 45, 10, .05);
+}
+.tp-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.tp-select {
+  height: 36px;
+  border-radius: 10px;
+  border: 1.5px solid #d9c087;
+  background: #fffcf4;
+  color: #362516;
+  padding: 0 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.tp-pill {
+  border: 1px solid #d8c08a;
+  background: #fffaf0;
+  color: #573f25;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tp-pill.on {
+  background: #9e1b2c;
+  color: #fff;
+  border-color: #9e1b2c;
+}
+.tp-pill.green.on {
+  background: #2d6a4f;
+  border-color: #2d6a4f;
+}
+
+/* 天气区 */
+.tp-wx-now {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #fff6df, #f5e6c5);
+  margin: 10px 0;
+}
+.tp-wx-temp {
+  font-size: 28px;
+  font-weight: 800;
+  color: #9e1b2c;
+  line-height: 1;
+}
+.tp-wx-meta { font-size: 12.5px; color: #6e5435; margin-top: 3px; }
+.tp-wx-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(78px, 1fr));
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.tp-day {
+  border: 1.5px solid #e3d1a7;
+  background: #fffdf8;
+  border-radius: 10px;
+  padding: 7px 6px;
+  text-align: center;
+  cursor: pointer;
+  font-size: 12px;
+}
+.tp-day.on {
+  border-color: #9e1b2c;
+  background: #fff1f0;
+  box-shadow: 0 2px 8px rgba(158, 27, 44, .14);
+}
+.tp-day b { display: block; font-size: 12px; color: #3d2a17; }
+.tp-day .ico { font-size: 18px; margin: 2px 0; display: block; }
+.tp-day small { color: #7a6040; font-size: 11px; }
+
+/* 推荐景点网格 */
+.tp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 10px;
+}
+.tp-card {
+  background: #fffdf7;
+  border: 1px solid #e3d0a5;
+  border-radius: 13px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 3px 10px rgba(60, 35, 10, .06);
+}
+.tp-cimg {
+  position: relative;
+  height: 132px;
+  background: #eee3ca;
+  overflow: hidden;
+}
+.tp-cimg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.tp-cbadge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: rgba(34, 20, 10, .74);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+.tp-cdist {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  background: rgba(255, 251, 240, .92);
+  color: #7c1321;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.tp-cbody {
+  padding: 10px 11px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+}
+.tp-cname {
+  font-weight: 800;
+  font-size: 14.5px;
+  color: #2f1f11;
+  line-height: 1.3;
+}
+.tp-creason {
+  font-size: 12px;
+  color: #2d6a4f;
+  font-weight: 700;
+}
+.tp-cplay {
+  font-size: 12.5px;
+  color: #5e472d;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tp-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+.tp-tag {
+  font-size: 11px;
+  background: #f5ebd4;
+  color: #6b4e27;
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+.tp-tag.hi { background: #e3f3eb; color: #1e563b; font-weight: 700; }
+.tp-cact {
+  display: flex;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 6px;
+}
+.tp-mini {
+  flex: 1;
+  border: 1px solid #d5bc83;
+  background: #fff9eb;
+  color: #3d2a17;
+  border-radius: 9px;
+  padding: 6px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+  text-decoration: none;
+}
+.tp-mini.pri { background: #9e1b2c; color: #fff; border-color: #9e1b2c; }
+.tp-mini.grn { background: #2d6a4f; color: #fff; border-color: #2d6a4f; }
+
+/* 小红书攻略输出 */
+.tp-xhs-head {
+  background: linear-gradient(135deg, #fff4f2, #fff8e7);
+  border: 1.5px solid #e6b8b0;
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+.tp-xhs-title {
+  font-size: 17px;
+  font-weight: 900;
+  color: #8f1626;
+  line-height: 1.35;
+  margin: 0 0 6px;
+}
+.tp-xhs-tags { font-size: 12.5px; color: #c0392b; font-weight: 600; margin-bottom: 8px; }
+.tp-xhs-warn {
+  font-size: 12.5px;
+  background: #fffdf7;
+  border-left: 3px solid #c9922b;
+  padding: 7px 10px;
+  border-radius: 6px;
+  color: #5b4120;
+}
+.tp-daycard {
+  background: #fffdf7;
+  border: 1px solid #e3d0a5;
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+}
+.tp-dayh {
+  font-size: 15px;
+  font-weight: 800;
+  color: #9e1b2c;
+  margin: 0 0 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed #e2cf9e;
+}
+.tp-stop {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 10px;
+  align-items: flex-start;
+}
+.tp-stop:last-child { margin-bottom: 0; }
+.tp-stop img {
+  width: 78px;
+  height: 58px;
+  object-fit: cover;
+  border-radius: 9px;
+  flex-shrink: 0;
+  background: #eee3ca;
+}
+.tp-stop-b { flex: 1; min-width: 0; }
+.tp-stop-t {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #2d6a4f;
+  margin-bottom: 2px;
+}
+.tp-stop-n {
+  font-size: 14px;
+  font-weight: 800;
+  color: #2f1f11;
+}
+.tp-stop-p {
+  font-size: 12.5px;
+  color: #5e472d;
+  line-height: 1.45;
+  margin: 3px 0 5px;
+}
+.tp-adv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.tp-adv {
+  background: #fffdf7;
+  border: 1px solid #e3d0a5;
+  border-radius: 13px;
+  padding: 12px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #4c3721;
+}
+.tp-adv h4 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  color: #9e1b2c;
+}
+.tp-adv ul { margin: 0; padding-left: 17px; }
+.tp-adv li { margin-bottom: 4px; }
+
+/* 新手露营清单折叠 */
+.tp-guide-det {
+  background: #f1f8f4;
+  border: 1.5px solid #a8d5bc;
+  border-radius: 13px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+}
+.tp-guide-det summary {
+  font-weight: 800;
+  font-size: 14px;
+  color: #1e563b;
+  cursor: pointer;
+}
+.tp-guide-sec { margin-top: 10px; }
+.tp-guide-sec h5 { margin: 0 0 5px; font-size: 13px; color: #1e563b; }
+.tp-guide-sec ul { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.55; color: #31493c; }
+
+.tp-toast {
+  position: fixed;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6000;
+  background: #23170d;
+  color: #fff;
+  padding: 9px 18px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 700;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .3);
+  display: none;
+}
+.tp-toast.on { display: block; }

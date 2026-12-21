@@ -45,6 +45,16 @@ function collect(q){
       });
     });
   });
+  // 新手过夜露营命中
+  var camps=(window.CWCAMP&&window.CWCAMP.SPOTS)||[];
+  if(camps.length){
+    camps.forEach(function(c){
+      var hay=norm(c.name+' '+(c.city||'')+' '+(c.level||'')+' '+(Array.isArray(c.tags)?c.tags.join(' '):'')+' 露营 过夜露营 营地 星空');
+      if(hay.indexOf(q)>=0||norm('露营 过夜露营').indexOf(q)>=0&&q.length>=2){
+        res.spots.push({c:{id:c.cid||'sz',name:c.city||'露营',short:c.city||'露营'},d:{id:'camp',name:'新手过夜露营'},s:{id:c.id,name:c.name,st:c.level,img:'gd/'+c.id+'.webp',_camp:true},direct:true});
+      }
+    });
+  }
   return res;
 }
 var box, input, panel, timer;
@@ -87,7 +97,7 @@ function goSpot(cid,did,sid){
 }
 function mount(host, id){
   var w=document.createElement('div'); w.className='gds-wrap';
-  w.innerHTML='<span class="gds-ico">🔍</span><input id="'+id+'" class="gds-input" type="search" autocomplete="off" placeholder="搜索城市/分区/地点，如：茂名、海南、三亚、桂林、涠洲岛" aria-label="搜索地点">';
+  w.innerHTML='<span class="gds-ico">🔍</span><input id="'+id+'" class="gds-input" type="search" autocomplete="off" placeholder="搜索城市/分区/地点/露营，如：茂名、三亚、桂林、星乐度" aria-label="搜索地点">';
   host.appendChild(w);
   return w.querySelector('input');
 }
@@ -118,7 +128,11 @@ function init(){
   window.addEventListener('resize',function(){if(panel.classList.contains('on'))place(input.offsetParent?input:input2)});
   panel.addEventListener('click',function(e){
     var b=e.target.closest('.gds-item'); if(!b)return;
-    if(b.getAttribute('data-sid')) return goSpot(b.getAttribute('data-cid'),b.getAttribute('data-did'),b.getAttribute('data-sid'));
+    if(b.getAttribute('data-sid')){
+      var sid=b.getAttribute('data-sid');
+      if(sid.indexOf('camp_')===0&&window.CWTP){close();window.CWTP.planForCamp(sid);return}
+      return goSpot(b.getAttribute('data-cid'),b.getAttribute('data-did'),sid);
+    }
     if(b.getAttribute('data-did')){close();window.CWGD.openCity(b.getAttribute('data-cid'),function(){$('citylayer').classList.remove('on');window.__cw.go(b.getAttribute('data-did'),null)});return}
     if(b.getAttribute('data-city')){close();window.CWGD.openCity(b.getAttribute('data-city'))}
   });
