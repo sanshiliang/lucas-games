@@ -406,3 +406,9 @@ button.lgh.lgo small{color:#8a6a3a}
 .jmoreg img{width:100%;height:100%;object-fit:cover;display:block;filter:brightness(.55)}
 .jmoreg .jplus{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-family:var(--serif);font-size:30px;text-shadow:0 2px 6px rgba(0,0,0,.6);pointer-events:none}
 .jgnote{margin:6px 2px 0}
+
+/* GD district card real photo thumbnail */
+.gd-card{overflow:hidden}
+.gd-cimg{height:108px;margin:-14px -14px 10px;overflow:hidden;background:#efe6d4}
+.gd-cimg img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s ease}
+.gd-card:hover .gd-cimg img{transform:scale(1.04)}

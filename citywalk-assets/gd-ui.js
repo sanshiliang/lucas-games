@@ -3,7 +3,7 @@
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 
-var V='?v=1';
+var V='?v=2';
 var INDEX=null, idxLoading=false, idxCbs=[];
 var CITIES_CACHE=window.CWGD_CITY=window.CWGD_CITY||{};
 var DIST_MAP={}; // districtId -> { city, district }
@@ -240,10 +240,11 @@ function renderCityLayer(c){
   var grid=$('cityGrid');
   grid.innerHTML=ds.map(function(d){
     var sts=(c.st&&c.st[d.id]&&c.st[d.id].s||[]).map(function(x){return x.n}).slice(0,4).join(' · ');
-    return '<div class="gd-card" data-did="'+esc(d.id)+'">'+
-      '<div class="gd-ctop"><div class="gd-cname">'+esc(d.name)+'</div><span class="gd-badge">'+(d.spots||[]).length+' 处</span></div>'+
+    var himg=d.heroImg?'<div class="gd-cimg"><img src="citywalk-assets/img/'+esc(d.heroImg)+'?v=3" loading="lazy" decoding="async" alt="'+esc(d.name)+'" onerror="this.parentNode.remove()"></div>':'';
+    return '<div class="gd-card" data-did="'+esc(d.id)+'">'+himg+
+      '<div class="gd-cbody"><div class="gd-ctop"><div class="gd-cname">'+esc(d.name)+'</div><span class="gd-badge">'+(d.spots||[]).length+' 处</span></div>'+
       '<div class="gd-csub">'+esc(d.sub||d.intro||'')+'</div>'+
-      '<div class="gd-cmeta"><span>📍 '+esc(sts)+'</span><b>进街道图 ›</b></div></div>';
+      '<div class="gd-cmeta"><span>📍 '+esc(sts)+'</span><b>进街道图 ›</b></div></div></div>';
   }).join('');
   [].forEach.call(grid.querySelectorAll('.gd-card'),function(card){
     card.onclick=function(){enterGdDistrict(c.id, card.getAttribute('data-did'))};
