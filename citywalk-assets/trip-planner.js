@@ -232,6 +232,16 @@ function buildSearchCatalog(){
   return list;
 }
 
+function dayLabel(n){ return n<=1 ? '1天' : (n+'天'+(n-1)+'夜'); }
+function clampDays(n){ n=parseInt(n,10); if(!isFinite(n)) n=askState.days||2; return Math.max(1, Math.min(15, n)); }
+function setDays(n){
+  askState.days=clampDays(n);
+  var inp=$('cwDaysInput'); if(inp) inp.value=askState.days;
+  var lbl=$('cwDaysLbl'); if(lbl) lbl.textContent=dayLabel(askState.days);
+  var box=$('cwAskDays');
+  if(box)[].forEach.call(box.querySelectorAll('button'),function(x){x.classList.toggle('on', +x.getAttribute('data-days')===askState.days)});
+}
+
 function mountAskFloat(){
   if($('cwAskFloat')) return;
   var wrap=document.createElement('div');
@@ -251,7 +261,14 @@ function mountAskFloat(){
         '<button data-days="1">1天</button>'+
         '<button data-days="2" class="on">2天1夜</button>'+
         '<button data-days="3">3天2夜</button>'+
-        '<button data-days="4">4天3夜</button>'+
+        '<button data-days="5">5天4夜</button>'+
+      '</div>'+
+      '<div class="ask-step" id="cwAskStep">'+
+        '<span>自己选天数</span>'+
+        '<button type="button" id="cwDaysMinus" aria-label="减少一天">−</button>'+
+        '<input type="number" id="cwDaysInput" inputmode="numeric" min="1" max="15" step="1" value="2" aria-label="游玩天数">'+
+        '<button type="button" id="cwDaysPlus" aria-label="增加一天">＋</button>'+
+        '<span class="ask-step-lbl" id="cwDaysLbl">2天1夜</span>'+
       '</div>'+
       '<button class="ask-go" id="cwAskGo">✨ 生成几天几夜攻略</button>'+
     '</div>';
@@ -315,11 +332,13 @@ function mountAskFloat(){
   });
 
   [].forEach.call($('cwAskDays').querySelectorAll('button'),function(b){
-    b.onclick=function(){
-      askState.days=+b.getAttribute('data-days');
-      [].forEach.call($('cwAskDays').querySelectorAll('button'),function(x){x.classList.toggle('on',x===b)});
-    };
+    b.onclick=function(){ setDays(+b.getAttribute('data-days')); };
   });
+  $('cwDaysMinus').onclick=function(){ setDays(askState.days-1); };
+  $('cwDaysPlus').onclick=function(){ setDays(askState.days+1); };
+  $('cwDaysInput').addEventListener('change',function(){ setDays(parseInt(this.value,10)); });
+  $('cwDaysInput').addEventListener('blur',function(){ setDays(parseInt(this.value,10)); });
+  setDays(askState.days);
 
   $('cwAskGo').onclick=triggerPlan;
 }
@@ -447,7 +466,11 @@ function openPlanModal(dest, days){
   });
 }
 
+var planCtx={dest:null, days:2, wx:null, spots:null};
+
 function renderPlanContent(dest, days, wx, spots){
+  days=clampDays(days);
+  planCtx={dest:dest, days:days, wx:wx, spots:spots};
   var mode=askState.wxMode;
   var wm=WX_MODES[mode]||WX_MODES.breeze;
   var allCamps=(window.CWCAMP&&window.CWCAMP.SPOTS)||[];
@@ -499,16 +522,25 @@ function renderPlanContent(dest, days, wx, spots){
       var pick=null;
       if(focusCamp && d===1 && k===1){
         pick={name:'⛺ 入住/扎营：'+focusCamp.name+'（'+focusCamp.priceLabel+'）', note:focusCamp.play};
-      } else if(pool.length){
-        var sp=pool[idx % pool.length]; idx++;
+      } else if(pool.length && idx < pool.length){
+        var sp=pool[idx]; idx++;
         pick={name:sp.name, note:(sp._dname?sp._dname.replace(/（.*?）/g,'')+' · ':'')+(sp.fee||'亲子友好去处')};
+      } else if(pool.length){
+        var freeSlots=[
+          {name:'自由探索 / 午休留白', note:'回住处或营地休息，娃睡个午觉，节奏放慢'},
+          {name:'当地特色美食 + 周边街区随意逛', note:'不赶景点，按娃的体力自由安排'},
+          {name:'亲子手作 / 公园草坪野餐放电', note:'带上野餐垫，轻松玩一下午'}
+        ];
+        var fs=freeSlots[(d+k)%freeSlots.length];
+        pick={name:fs.name, note:fs.note};
       } else {
         var fallbackNames=['当地特色亲子公园/海滨栈道漫步','地道美食午餐 + 室内科普馆/老街慢逛','日落观景 + 夜市/海鲜大排档'];
         pick={name:dest.label+' · '+fallbackNames[k], note:'按现场体力灵活调整节奏'};
       }
       items.push({slot:slots[k], name:pick.name, note:pick.note});
     }
-    var dayH='Day '+d+(d===1?' · 轻松抵达 & 核心打卡':(d===days?' · 慢节奏收尾 & 返程':' · 深度漫游 & 亲子放电'));
+    var midThemes=[' · 深度漫游 & 亲子放电',' · 周边区县联动 & 自然探索',' · 博物馆/科普馆与老街慢逛',' · 过夜露营体验日',' · 海边/溪谷轻松玩水'];
+    var dayH='Day '+d+(d===1?(days===1?' · 一日精华打卡':' · 轻松抵达 & 核心打卡'):(d===days?' · 慢节奏收尾 & 返程':midThemes[(d-2)%midThemes.length]));
     daysBlocks.push({h:dayH, items:items});
     plainLines.push('📅 '+dayH);
     items.forEach(function(it){plainLines.push('  • '+it.slot+'：'+it.name+'（'+it.note+'）')});
@@ -534,6 +566,7 @@ function renderPlanContent(dest, days, wx, spots){
   if(mode==='rain') packList.push('儿童雨衣、雨伞、防滑凉鞋与干毛巾');
   else if(mode==='hot') packList.push('高倍儿童防晒霜、冰袖、便携小风扇、泳衣与挖沙工具');
   else packList.push('薄防风外套（早晚温差）、野餐垫与户外玩具');
+  if(days>=5){ packList.push('5 天以上建议：多备 2-3 套换洗衣物、便携洗衣液/洗衣袋，并预留半天洗衣或休息时间'); }
   if(days>=2 && (focusCamp || localCamps.length)) packList.push('过夜露营建议：防潮垫、睡袋/厚毯、营地灯、驱蚊液、卡式炉与垃圾袋');
 
   plainLines.push('🏨 住宿建议：'+adv.stay);
@@ -546,7 +579,14 @@ function renderPlanContent(dest, days, wx, spots){
     return '<button data-pmwx="'+k+'" class="'+(mode===k?'on':'')+'">'+WX_MODES[k].ico+' '+WX_MODES[k].short+'</button>';
   }).join('');
 
+  var dayCtl='<div class="pm-days"><b>🗓 游玩天数：</b>'+
+    '<button type="button" data-pmd="-1" aria-label="减少一天">−</button>'+
+    '<input type="number" id="pmDaysInput" inputmode="numeric" min="1" max="15" value="'+days+'" aria-label="游玩天数">'+
+    '<button type="button" data-pmd="1" aria-label="增加一天">＋</button>'+
+    '<span>当前 <b>'+dayLabel(days)+'</b>（1–15 天可自选）</span></div>';
+
   $('pmBody').innerHTML=
+    dayCtl+
     '<div class="pm-wxbar">'+
       '<span><b>'+wx.info.ico+' '+esc(dest.label)+'当前 '+wx.temp+'°C '+esc(wx.info.text)+'</b> · 切换天气重排：</span>'+wxBtns+
     '</div>'+
@@ -560,10 +600,25 @@ function renderPlanContent(dest, days, wx, spots){
           }).join('')+'</div>';
       }).join('')+
       campHtml+
-      '<div class="pm-sec"><b>🏨 住宿建议：</b>'+esc(adv.stay)+'</div>'+
+      '<div class="pm-sec"><b>🏨 住宿建议：</b>'+esc(adv.stay)+(days>=5?' 行程较长（'+dayLabel(days)+'），建议按区域分段换住：前半程住核心景区/市区，后半程换到海边、山水或露营区，减少每天往返车程。':'')+'</div>'+
       '<div class="pm-sec"><b>🚗 出行与停车：</b>'+(distLine?esc(distLine)+'。':'')+esc(adv.drive)+'</div>'+
       '<div class="pm-sec"><b>🎒 亲子装备清单：</b><br>• '+packList.map(esc).join('<br>• ')+'</div>'+
     '</div>';
+
+  function regenDays(n){
+    n=clampDays(n);
+    setDays(n);
+    planCtx.days=n;
+    var dl=dayLabel(n);
+    $('pmTitle').textContent='📕 '+planCtx.dest.label+' · '+dl+'亲子游玩攻略';
+    renderPlanContent(planCtx.dest, n, planCtx.wx, planCtx.spots);
+    $('pmBody').scrollTop=0;
+  }
+  [].forEach.call($('pmBody').querySelectorAll('button[data-pmd]'),function(b){
+    b.onclick=function(){ regenDays(planCtx.days + (+b.getAttribute('data-pmd'))); };
+  });
+  var pdi=$('pmDaysInput');
+  if(pdi){ pdi.addEventListener('change',function(){ regenDays(this.value); }); }
 
   [].forEach.call($('pmBody').querySelectorAll('button[data-pmwx]'),function(b){
     b.onclick=function(){

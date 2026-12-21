@@ -1,6 +1,27 @@
 (function(){
 'use strict';
 
+/* ---------- v6: 防止 iOS Safari 整页被双指放大后无法缩回（Leaflet 地图内部双指缩放不受影响） ---------- */
+(function(){
+  function inMap(t){return !!(t&&t.closest&&t.closest('.leaflet-container'))}
+  ['gesturestart','gesturechange','gestureend'].forEach(function(ev){
+    document.addEventListener(ev,function(e){if(!inMap(e.target))e.preventDefault()},{passive:false});
+  });
+  function unzoomPage(){
+    try{
+      var vv=window.visualViewport;
+      if(vv&&vv.scale&&vv.scale>1.01){
+        var m=document.querySelector('meta[name="viewport"]');
+        if(m){var c=m.getAttribute('content');m.setAttribute('content',c+', maximum-scale=1.0');setTimeout(function(){m.setAttribute('content',c)},300);}
+      }
+      if(window.scrollX||window.scrollY)window.scrollTo(0,0);
+    }catch(e){}
+  }
+  document.addEventListener('focusout',function(e){if(/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName||''))setTimeout(unzoomPage,120)});
+  window.addEventListener('pageshow',unzoomPage);
+})();
+
+
 /* ---------- 实时地理位置（替换固定默认起点，仅本地计算距离，不上传） ---------- */
 window.CWLOC = (function(){
   var DEFAULT_POS = { lat: 22.69, lng: 113.82, label: '默认起点（深圳宝安）', isGeo: false };
@@ -479,7 +500,7 @@ window.CWMAP=(function(){
   function el(id){return document.getElementById(id)}
   function ensureST(cb){if(window.CWST){ST=window.CWST;return cb()}if(stLoading)return;stLoading=true;var sc=document.createElement('script');sc.src='citywalk-assets/streets.js'+V;sc.onload=function(){ST=window.CWST;cb()};sc.onerror=function(){stLoading=false;setMode('illu')};document.head.appendChild(sc)}
   function mk(){
-    map=L.map('dmap',{zoomControl:false,attributionControl:false,zoomSnap:.25,zoomDelta:.75,minZoom:8,maxZoom:17,bounceAtZoomLimits:false,preferCanvas:false});
+    map=L.map('dmap',{zoomControl:false,attributionControl:false,zoomSnap:.25,zoomDelta:.75,minZoom:6,maxZoom:17,bounceAtZoomLimits:false,preferCanvas:false});
     gCtx=L.layerGroup().addTo(map);gStreets=L.layerGroup().addTo(map);gLabels=L.layerGroup().addTo(map);gPins=L.layerGroup().addTo(map);
     map.on('zoomend',renderPins);
     map.on('click',function(){closeCard()});
@@ -507,7 +528,15 @@ window.CWMAP=(function(){
     map.setMaxBounds(b.pad(.5));
     return b;
   }
-  function fit(b){var w=window.innerWidth;map.invalidateSize();map.fitBounds(b,{paddingTopLeft:[8,w<768?172:150],paddingBottomRight:[8,w<768?30:30],animate:false})}
+  var dInit=null;
+  function fit(b){var w=window.innerWidth;map.invalidateSize();map.fitBounds(b,{paddingTopLeft:[8,w<768?172:150],paddingBottomRight:[8,w<768?30:30],animate:false});
+    var z=map.getZoom(); if(z<map.getMinZoom()+0.01){} map.setMinZoom(Math.min(map.getMinZoom(), z-0.5));
+    dInit={c:map.getCenter(),z:z};
+    if(!document.getElementById('dmapReset')){var rb=document.createElement('button');rb.id='dmapReset';rb.type='button';rb.className='cw-reset-btn cw-map-reset';rb.textContent='⟲ 复位';rb.setAttribute('aria-label','回到初始大小');
+      L.DomEvent.disableClickPropagation(rb);L.DomEvent.disableScrollPropagation(rb);
+      rb.onclick=function(e){L.DomEvent.stop(e);if(dInit)map.setView(dInit.c,dInit.z,{animate:true})};
+      map.getContainer().appendChild(rb);}
+  }
   function matchCamp(s){
     if(campFilter==='all') return true;
     var isC = !!(s.isCamp || catOf(s)==='campsite');
@@ -616,5 +645,31 @@ buildWorld(); relayout(); setTimeout(relayout,60);
 if(!isWide()){ $('panhint').classList.add('on'); setTimeout(function(){$('panhint').classList.remove('on')},2600); }
 var hh=location.hash.replace('#','');if(hh&&areaOf(hh))setTimeout(function(){goScene(hh,null)},300);
 var cdb=$('campDockBtn');if(cdb)cdb.onclick=function(){if(window.CWGD&&window.CWGD.openCamps)window.CWGD.openCamps('all')};
+
+/* ---------- v6: 地图「⟲ 复位」与双击复位 ---------- */
+(function(){
+  function mkBtn(id, host, label){
+    if(!host||document.getElementById(id))return document.getElementById(id);
+    var b=document.createElement('button'); b.id=id; b.className='cw-reset-btn'; b.type='button';
+    b.textContent=label||'⟲ 复位'; b.setAttribute('aria-label','回到初始大小');
+    host.appendChild(b); return b;
+  }
+  function resetWorld(){ ws.layout(); fitWorld(); ws.reset(); }
+  var wb=mkBtn('worldReset',$('world'));
+  if(wb)wb.onclick=function(e){e.stopPropagation();resetWorld()};
+  var sb=mkBtn('sceneReset',$('scene'));
+  if(sb)sb.onclick=function(e){e.stopPropagation();ss.layout();fitTags($('stags'),ss,window.innerWidth<1000);declutter();ss.reset()};
+  // 双击空白处复位（不拦截标签点击）
+  [['wstage',resetWorld],['sstage',function(){if(sb)sb.onclick({stopPropagation:function(){}})}]].forEach(function(pair){
+    var el=$(pair[0]); if(!el)return; var last=0;
+    el.addEventListener('click',function(e){
+      if(e.target.closest&&e.target.closest('.tag'))return;
+      var now=Date.now(); if(now-last<320){pair[1]();last=0}else last=now;
+    });
+    el.addEventListener('dblclick',function(e){if(!(e.target.closest&&e.target.closest('.tag')))pair[1]()});
+  });
+  window.CWRESET={world:resetWorld};
+})();
+
 window.__cw={go:goScene,openGuide:openGuide,closeGuide:closeGuide,setView:setView,route:function(){return rl?rl.getLayers().length:0},cur:function(){return cur}};
 })();

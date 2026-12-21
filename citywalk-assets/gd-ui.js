@@ -29,6 +29,24 @@ function distKm(lat,lng,fallback){
   return fallback||0;
 }
 
+
+/* v6: 记录初始全览视图 + 「⟲ 复位」按钮，允许缩小回到初始大小 */
+var gdInit=null, cityInit=null;
+function rememberInit(map, which){
+  var z=map.getZoom();
+  map.setMinZoom(Math.min(map.getMinZoom(), Math.floor((z-0.5)*4)/4));
+  var v={c:map.getCenter(), z:z};
+  if(which==='gd')gdInit=v; else cityInit=v;
+  var id=which==='gd'?'gdmapReset':'citymapReset';
+  if(!document.getElementById(id)){
+    var b=document.createElement('button'); b.id=id; b.type='button'; b.className='cw-reset-btn cw-map-reset';
+    b.textContent='⟲ 复位'; b.setAttribute('aria-label','回到初始大小');
+    L.DomEvent.disableClickPropagation(b); L.DomEvent.disableScrollPropagation(b);
+    b.onclick=function(e){L.DomEvent.stop(e);var iv=which==='gd'?gdInit:cityInit; if(iv)map.setView(iv.c, iv.z, {animate:true})};
+    map.getContainer().appendChild(b);
+  }
+}
+
 function ensureIndex(cb){
   if(window.CWGD_INDEX){INDEX=window.CWGD_INDEX;return cb(INDEX)}
   idxCbs.push(cb);
@@ -70,7 +88,7 @@ function multi(rs){return (rs||[]).map(function(r){return [r]})}
 
 function initGdMap(){
   if(gdMap)return;
-  gdMap=L.map('gdmap',{zoomControl:false,attributionControl:false,zoomSnap:.25,zoomDelta:.75,minZoom:4.5,maxZoom:12,bounceAtZoomLimits:false});
+  gdMap=L.map('gdmap',{zoomControl:false,attributionControl:false,zoomSnap:.25,zoomDelta:.75,minZoom:3,maxZoom:12,bounceAtZoomLimits:false});
   gdPolys=L.layerGroup().addTo(gdMap);
   gdLabs=L.layerGroup().addTo(gdMap);
   gdCampPins=L.layerGroup().addTo(gdMap);
@@ -286,6 +304,7 @@ function renderGdLayer(){
   setTimeout(function(){
     gdMap.invalidateSize();
     if(bounds.isValid()) gdMap.fitBounds(bounds,{padding:[18,18],animate:true,duration:0.4});
+    rememberInit(gdMap,'gd');
   },50);
 }
 
@@ -313,7 +332,7 @@ function closeGdToSZ(){
 
 function initCityMap(){
   if(cityMap)return;
-  cityMap=L.map('citymap',{zoomControl:false,attributionControl:false,zoomSnap:.25,zoomDelta:.75,minZoom:7,maxZoom:14,bounceAtZoomLimits:false});
+  cityMap=L.map('citymap',{zoomControl:false,attributionControl:false,zoomSnap:.25,zoomDelta:.75,minZoom:5,maxZoom:14,bounceAtZoomLimits:false});
   cityPolys=L.layerGroup().addTo(cityMap);
   cityLabs=L.layerGroup().addTo(cityMap);
   cityCampPins=L.layerGroup().addTo(cityMap);
@@ -427,6 +446,7 @@ function renderCityLayer(c){
   setTimeout(function(){
     cityMap.invalidateSize();
     if(bounds.isValid()) cityMap.fitBounds(bounds,{padding:[22,22],animate:false});
+    rememberInit(cityMap,'city');
   },50);
 }
 
